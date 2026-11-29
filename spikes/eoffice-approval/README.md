@@ -1,28 +1,28 @@
-# PoC BPMN phê duyệt tài liệu e-Office
+# e-Office document approval BPMN PoC
 
-Bản demo độc lập này mô hình hóa quy trình phê duyệt bằng Flowable
+This standalone demo models the approval workflow with Flowable.
 
-## Nội dung bao gồm
+## Contents
 
-- `bpmn/eoffice-document-approval.bpmn20.xml`: mô hình BPMN có thể thực thi, gồm external task đánh giá độ nhạy cảm, exclusive gateway, các candidate group cấp 1 và cấp 2, timer nhắc nhở/chuyển tiếp, các kết quả phê duyệt/từ chối, và các external task cho tác vụ phụ (side effect) ghi audit/xuất bản.
-- `data/demo-documents.json`: các tài liệu mẫu thông thường và nhạy cảm.
-- `scripts/worker.py`: worker xử lý external job, import trực tiếp `sensitive_policy.py` hiện có. Worker cố ý không sao chép lại bộ từ khóa hay phiên bản chính sách của file này.
-- `scripts/seed_demo.py`: triển khai (deploy) BPMN và khởi chạy cả hai process instance mẫu.
-- `tests/test_process_assets.py`: các test tĩnh chạy cục bộ để kiểm tra cấu trúc XML và sự đồng bộ giữa seed và policy.
+- `bpmn/eoffice-document-approval.bpmn20.xml`: executable BPMN model with a sensitivity-assessment external task, an exclusive gateway, level-1 and level-2 candidate groups, reminder/escalation timers, approve/reject outcomes, and external tasks for side effects (audit/publish).
+- `data/demo-documents.json`: sample normal and sensitive documents.
+- `scripts/worker.py`: external-job worker that imports the existing `sensitive_policy.py` directly. The worker deliberately does not duplicate that file's keyword list or policy version.
+- `scripts/seed_demo.py`: deploys the BPMN and starts both sample process instances.
+- `tests/test_process_assets.py`: local static tests that check the XML structure and consistency between the seed and the policy.
 
-Topic `publish-document` của worker mẫu chỉ là **bản giả lập (stub) cho demo**: nó ghi nhận trạng thái `APPROVED` và log ra vị trí cần gọi adapter ingestion thật của OpenVie. Nó chưa tải tài liệu lên storage và chưa đưa job ingestion production vào hàng đợi. Các side effect nhắc nhở/audit chỉ được log và lưu dưới dạng process variable; thông báo ở môi trường production phải được nối với các kênh thông báo hiện có.
+The sample worker's `publish-document` topic is only a **stub for the demo**: it records the `APPROVED` state and logs where to call OpenVie's real ingestion adapter. It does not upload documents to storage or enqueue a production ingestion job. Reminder/audit side effects are only logged and stored as process variables; production notifications must be wired to the existing notification channels.
 
-## Khởi động engine độc lập
+## Start the standalone engine
 
-Yêu cầu máy host có Docker Compose và Python 3.11+. Từ thư mục này, chạy:
+The host needs Docker Compose and Python 3.11+. From this directory, run:
 
 ```bash
 docker compose -f compose.yaml up -d
 ```
 
-Chờ Flowable khởi động xong. Engine được publish tại `http://localhost:18081/flowable-rest/service`. Stack này dùng một database Postgres riêng trên cổng host `15433`.
+Wait for Flowable to finish starting. The engine is published at `http://localhost:18081/flowable-rest/service`. This stack uses a dedicated Postgres database on host port `15433`.
 
-Với demo cục bộ, hãy đặt mật khẩu REST khác mặc định trong shell trước khi khởi động Compose và dùng cùng giá trị đó cho các script:
+For a local demo, set a non-default REST password in the shell before starting Compose and use the same value for the scripts:
 
 ```bash
 # Bash / Git Bash
@@ -31,40 +31,40 @@ export FLOWABLE_DB_PASSWORD='replace-with-a-local-db-password'
 docker compose -f compose.yaml up -d
 ```
 
-Thông tin đăng nhập mặc định chỉ được để thuận tiện cho demo cục bộ dùng một lần. Không mở dịch vụ này ra mạng và không dùng lại các thông tin đăng nhập này trong môi trường triển khai thật.
+The default credentials exist only for the convenience of a disposable local demo. Do not expose this service to a network and do not reuse these credentials in a real deployment.
 
-## Triển khai process và tạo hai instance demo
+## Deploy processes and create the two demo instances
 
-Từ `spikes/eoffice-approval`:
+From `spikes/eoffice-approval`:
 
 ```bash
 python scripts/seed_demo.py
 ```
 
-Script sẽ deploy BPMN và khởi chạy cả hai ví dụ. Các biến timer mặc định là `PT24H` và `PT48H`. Để demo timer nhanh, hãy đặt các khoảng thời gian ISO-8601 ngắn hơn **trước khi khởi chạy các process instance**, ví dụ `APPROVAL_REMINDER_DURATION=PT1M` và `APPROVAL_ESCALATION_DURATION=PT2M`.
+The script deploys the BPMN and starts both examples. The default timer variables are `PT24H` and `PT48H`. For a fast timer demo, set shorter ISO-8601 durations **before starting the process instances**, for example `APPROVAL_REMINDER_DURATION=PT1M` and `APPROVAL_ESCALATION_DURATION=PT2M`.
 
-## Khởi động worker
+## Start the worker
 
-Mở terminal thứ hai trong cùng thư mục, với `FLOWABLE_REST_PASSWORD` được đặt cùng giá trị:
+Open a second terminal in the same directory with `FLOWABLE_REST_PASSWORD` set to the same value:
 
 ```bash
 python scripts/worker.py
 ```
 
-External task `score-sensitivity` gọi hàm dùng chung `is_sensitive_query()` của repository và lưu `sensitive`, `policyVersion` và `approvalLevel` thành các process variable. Sau đó BPMN điều hướng các tài liệu workspace thông thường tới `WORKSPACE_ADMIN`; các tài liệu nhạy cảm và các tài liệu có `target=shared`/`target=public` được chuyển thẳng tới `ORG_OWNER`.
+The `score-sensitivity` external task calls the repository's shared `is_sensitive_query()` function and stores `sensitive`, `policyVersion`, and `approvalLevel` as process variables. BPMN then routes normal workspace documents to `WORKSPACE_ADMIN`; sensitive documents and documents with `target=shared`/`target=public` go directly to `ORG_OWNER`.
 
-## Demo phê duyệt, từ chối, nhận việc (claim) và chuyển tiếp
+## Demo approval, rejection, claim, and escalation
 
-Liệt kê các task đang hoạt động:
+List the active tasks:
 
 ```bash
 curl -u "rest-admin:$FLOWABLE_REST_PASSWORD" \
   "http://localhost:18081/flowable-rest/service/runtime/tasks?includeProcessVariables=true"
 ```
 
-Các candidate group của task là `WORKSPACE_ADMIN` và `ORG_OWNER`. Để nhận (claim) một task, gửi POST tới `/runtime/tasks/{taskId}` với nội dung `{"action":"claim","assignee":"demo-admin"}`. Các thành viên khác đủ điều kiện trong group vẫn có thể thấy task đó như một phương án dự phòng thông qua các truy vấn task theo candidate group; ứng dụng vẫn phải tự kiểm soát tư cách thành viên tenant/workspace khi cung cấp task cho người dùng thật.
+The task candidate groups are `WORKSPACE_ADMIN` and `ORG_OWNER`. To claim a task, POST to `/runtime/tasks/{taskId}` with `{"action":"claim","assignee":"demo-admin"}`. Other eligible group members can still see the task as a fallback through candidate-group task queries; the application must still enforce tenant/workspace membership when serving tasks to real users.
 
-Hoàn thành một task bằng biến quyết định. Với task cấp 1, `APPROVE` là phê duyệt, `REJECT` là từ chối, và `ESCALATE` chuyển yêu cầu lên cấp trên mà không bỏ qua cấp 2. Ví dụ:
+Complete a task with a decision variable. For a level-1 task, `APPROVE` approves, `REJECT` rejects, and `ESCALATE` moves the request to the next level without skipping level 2. For example:
 
 ```bash
 curl -u "rest-admin:$FLOWABLE_REST_PASSWORD" -H 'Content-Type: application/json' \
@@ -72,22 +72,22 @@ curl -u "rest-admin:$FLOWABLE_REST_PASSWORD" -H 'Content-Type: application/json'
   -d '{"action":"complete","variables":[{"name":"approvalOutcome","value":"APPROVE","type":"string"}]}'
 ```
 
-Với trường hợp từ chối, hãy đặt thêm `rejectReason` trong các biến khi hoàn thành task. Worker xử lý từ chối sẽ ghi một dấu audit `document-rejected`. Task cấp 1 khi đến hạn timer chuyển tiếp sẽ bị hủy và được chuyển lên cấp 2 sau khi audit worker `overdue, escalated` chạy. Timer nhắc nhở là loại không ngắt (non-interrupting) và giữ nguyên task cấp 1 ở trạng thái hoạt động.
+For a rejection, also set `rejectReason` in the task variables. The rejection worker writes a `document-rejected` audit marker. A level-1 task whose escalation timer fires is cancelled and promoted to level 2 after the `overdue, escalated` audit worker runs. The reminder timer is non-interrupting and leaves the level-1 task active.
 
-## Kiểm tra các file cục bộ
+## Run the local asset checks
 
-Từ thư mục gốc của repository:
+From the repository root:
 
 ```bash
 python -m unittest discover -s spikes/eoffice-approval/tests -v
 ```
 
-Các test này chỉ kiểm tra các asset nguồn và việc tái sử dụng policy. Chúng không thay thế cho các integration test chạy thật trên container Flowable.
+These tests only check the source assets and policy reuse. They are not a substitute for integration tests running against a real Flowable container.
 
-## Ranh giới về bảo mật và tích hợp
+## Security and integration boundaries
 
-- BPMN dùng các role candidate group chỉ như metadata định tuyến workflow. Đây không phải là sự thay thế cho cơ chế phân quyền của API OpenVie; trước khi đưa vào production, cần xác định role và phạm vi tenant/workspace từ principal đã được xác thực, không lấy từ các biến do client cung cấp.
-- Việc xem/nhận task theo candidate group phải được trung gian hóa qua API của ứng dụng để người dùng không thể truy vấn task của workspace khác.
-- Process lưu phiên bản policy và cấp quyết định để phục vụ audit. Thiết lập REST của engine hiện tại chỉ dành cho phát triển cục bộ.
-- Môi trường production vẫn cần kết nối bước publish với pipeline ingestion tài liệu hiện có, và nối các sự kiện nhắc nhở/chuyển tiếp với các kênh thông báo trong ứng dụng hiện có.
-- Việc thực thi timer yêu cầu bật async executor của Flowable. Hãy xác nhận thiết lập này với đúng image/phiên bản container khi chạy thử runtime.
+- BPMN candidate-group roles are workflow-routing metadata only. They do not replace OpenVie API authorization; before production use, resolve roles and tenant/workspace scope from an authenticated principal, not from client-supplied variables.
+- Viewing/claiming tasks by candidate group must be mediated through the application API so users cannot query tasks from another workspace.
+- The process stores the policy version and decision level for audit. The engine's current REST setup is for local development only.
+- Production still needs to connect the publish step to the existing document ingestion pipeline and wire reminder/escalation events to the existing application notification channels.
+- Timer execution requires Flowable's async executor to be enabled. Confirm this setting against the exact container image/version when testing the runtime.

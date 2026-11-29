@@ -2,65 +2,6 @@
 
 [Project overview](../README.md) · [Architecture](ARCHITECTURE.md) · [Local development](DEVELOPMENT.md)
 
-> **Ngôn ngữ / Language:** [Tiếng Việt](#ranh-giới-nguồn-mở-và-phân-phối--tiếng-việt) · [English](#openvie-source-and-distribution-boundary-1)
-
----
-
-## Ranh giới nguồn mở và phân phối — tiếng Việt
-
-[Project overview](../README.md) · [Kiến trúc](ARCHITECTURE.md) · [Phát triển cục bộ](DEVELOPMENT.md)
-
-**Trạng thái phát hành:** mã nguồn OpenVie được phát hành công khai tại
-[github.com/OpenVie/OpenVie](https://github.com/OpenVie/OpenVie) theo Apache-2.0. Tài liệu này mô tả
-ranh giới cấp phép và phân phối của repo; cách báo cáo bảo mật và đóng góp nằm ở
-[SECURITY.md](../SECURITY.md) và [CONTRIBUTING.md](../CONTRIBUTING.md).
-
-## Ranh giới repo
-
-Thư mục này là **repo ứng dụng nguồn mở**. Mã nguồn ứng dụng theo giấy phép
-[Apache License 2.0](../LICENSE), ghi nhận trong [NOTICE](../NOTICE). Bất kỳ ai cũng có thể tự triển
-khai, fork hoặc cung cấp dịch vụ hosting theo giấy phép này; không phần nào trong repo phụ thuộc vào
-một service, subscription hay thỏa thuận riêng. Repo không kèm dịch vụ lưu trữ hay SLA nào, và
-không chứa mã enterprise độc quyền.
-
-Giấy phép Apache không cấp quyền dùng tên hay logo OpenVie như một trademark ngoài việc ghi nhận
-nguồn gốc thông thường. Dependency, container image, dịch vụ lưu trữ, model weights và dataset
-vẫn theo giấy phép riêng của chúng. Model ID trong cấu hình không đi kèm hay cấp phép weights.
-
-## Ranh giới self-hosting
-
-Bắt đầu từ [phát triển cục bộ](DEVELOPMENT.md) cho stack phi production. Spring Boot quản lý định
-danh tổ chức/workspace chuẩn, phân quyền, chat và trạng thái PostgreSQL. FastAPI phụ trách truy hồi
-và các chỉ mục phái sinh; RabbitMQ, SeaweedFS, Qdrant, Kuzu, Redis và các dịch vụ model đã cấu hình
-cung cấp những dependency runtime còn lại. [Triển khai](DEPLOYMENT.md) mô tả cách cài self-host trên
-một máy chủ; đó là hướng dẫn cho người vận hành, không phải chứng nhận gì cả. Quy trình triển khai
-riêng của người vận hành cố ý **không** nằm trong repo này; `.github/workflows/ci.yml` chỉ chạy kiểm
-tra. Hãy tự cấu hình secret manager, phê duyệt triển khai, backup, phục hồi, tên miền và thỏa thuận
-provider.
-
-Cấu hình mẫu đi kèm dùng Ollama cục bộ để sinh văn bản và embedding. Trỏ model adapter tới một
-endpoint tương thích OpenAI bên ngoài là lựa chọn của người vận hành, và khi đó các đoạn trích nội
-dung tenant sẽ đi qua ranh giới của provider đó. Với workload bị quản lý chặt, hãy xem xét residency,
-retention, procurement, threat model và cơ sở pháp lý.
-
-## Tệp sinh ra khi build
-
-| Đường dẫn file | Nguồn gốc | Giấy phép | Ghi chú thay đổi |
-| --- | --- | --- | --- |
-| `frontend/public/pdf.worker.min.mjs` | `pdfjs-dist` 6.4.299 (Mozilla PDF.js) | Apache-2.0 | Sinh ra lúc build bởi `frontend/scripts/prepare-pdf-worker.mjs`; không commit và đã ignore trong `frontend/.gitignore`. |
-
-## Báo cáo bảo mật và đóng góp
-
-Báo lỗ hổng qua nút **Report a vulnerability** trên tab Security của repository (báo cáo riêng tư);
-không mở issue công khai. Xem [SECURITY.md](../SECURITY.md) để biết thông tin cần gửi kèm. Quy trình
-gửi patch, header giấy phép, pin image và chính sách dependency nằm ở [CONTRIBUTING.md](../CONTRIBUTING.md).
-
----
-
-# OpenVie source and distribution boundary
-
-[Project overview](../README.md) · [Architecture](ARCHITECTURE.md) · [Local development](DEVELOPMENT.md)
-
 **Release status:** OpenVie source is publicly released at
 [github.com/OpenVie/OpenVie](https://github.com/OpenVie/OpenVie) under Apache-2.0. This document
 describes the repository's licensing and distribution boundary; security reporting and
