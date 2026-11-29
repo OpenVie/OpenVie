@@ -41,6 +41,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -68,6 +69,21 @@ public class AuthController extends BaseController {
      * Login is email and password only. Email is never required to
      * authenticate, because a notification channel is optional.
      */
+    @Operation(summary = "Issue a CSRF token",
+            description = "Returns the token that cookie-authenticated state changes (refresh and logout) must echo in "
+                    + "the X-XSRF-TOKEN header. Public endpoint.")
+    @GetMapping("/csrf")
+    public Map<String, String> csrfToken(HttpServletRequest request) {
+        Object attribute = request.getAttribute("_csrf");
+        if (attribute == null) {
+            attribute = request.getAttribute(CsrfToken.class.getName());
+        }
+        if (!(attribute instanceof CsrfToken token)) {
+            throw new IllegalStateException("CSRF token is not available");
+        }
+        return Map.of("token", token.getToken());
+    }
+
     @Operation(summary = "Password login", description = "Exchanges email and password for the internal credential pair; "
             + "the refresh token rides an HttpOnly cookie. Public endpoint.")
     @PostMapping("/login")

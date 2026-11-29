@@ -284,7 +284,7 @@ export function markdownToHtml(markdown: string): string {
         .map((cell) => inlineMarkdown(cell.trim())));
       const head = cells.shift() ?? [];
       const separator = cells.shift() ?? [];
-      const isHeader = head.length > 0 && separator.every((cell) => /^:?-{3,}:?$/.test(cell.replace(/<[^>]*>/g, "").trim()));
+      const isHeader = head.length > 0 && separator.every((cell) => /^:?-{3,}:?$/.test(cell.trim()));
       const body = isHeader ? cells : [head, ...cells];
       const headRow = (isHeader ? head : separator);
       blocks.push(

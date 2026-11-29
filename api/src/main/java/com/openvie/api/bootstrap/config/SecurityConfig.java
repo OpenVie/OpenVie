@@ -30,10 +30,12 @@ import org.springframework.security.authentication.dao.DaoAuthenticationProvider
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -53,6 +55,22 @@ public class SecurityConfig {
     private static final Pattern CHAT_MESSAGE_STREAM_PATH =
             Pattern.compile("/api/v1/chat/sessions/[^/]+/messages");
 
+    // Cookie-authenticated state changes still need a CSRF token. Bearer
+    // requests and the pre-session auth endpoints are exempt because they do
+    // not authenticate with an ambient cookie.
+    private static final RequestMatcher CSRF_EXEMPT_REQUESTS = request -> {
+        String authorization = request.getHeader("Authorization");
+        if (authorization != null && authorization.startsWith("Bearer ")) {
+            return true;
+        }
+        String path = request.getServletPath();
+        return path.equals("/api/v1/auth/login")
+                || path.equals("/api/v1/auth/register")
+                || path.equals("/api/v1/auth/sso/exchange")
+                || path.equals("/api/v1/auth/invitations/accept")
+                || path.startsWith("/api/v1/setup");
+    };
+
     private final JwtAuthFilter jwtAuthFilter;                  // auth module
     private final PublicRateLimitFilter publicRateLimitFilter;
     private final ConsumerRateLimitFilter consumerRateLimitFilter;
@@ -62,6 +80,7 @@ public class SecurityConfig {
     private static final String[] PUBLIC_ENDPOINTS = {
             // Login is password-only; email is optional, so no 2FA routes remain.
             "/api/v1/auth/login",
+            "/api/v1/auth/csrf",
             "/api/v1/auth/refresh",
             "/api/v1/auth/logout",
             "/api/v1/auth/sso/exchange",
@@ -91,7 +110,11 @@ public class SecurityConfig {
             AuthenticationProvider authenticationProvider
     ) throws Exception {
         http
-            .csrf(AbstractHttpConfigurer::disable)
+            .csrf(csrf -> csrf
+                .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                .csrfTokenRequestHandler(csrfTokenRequestHandler())
+                .ignoringRequestMatchers(CSRF_EXEMPT_REQUESTS)
+            )
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .headers(headers -> headers.frameOptions(frame -> frame.disable()))
             .authorizeHttpRequests(request -> request
@@ -115,6 +138,12 @@ public class SecurityConfig {
             .addFilterAfter(consumerRateLimitFilter, JwtAuthFilter.class);
 
         return http.build();
+    }
+
+    private static CsrfTokenRequestAttributeHandler csrfTokenRequestHandler() {
+        CsrfTokenRequestAttributeHandler handler = new CsrfTokenRequestAttributeHandler();
+        handler.setCsrfRequestAttributeName("_csrf");
+        return handler;
     }
 
     @Bean

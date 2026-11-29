@@ -17,7 +17,7 @@
 import { useCallback, useRef } from 'react'
 import { useTranslations } from 'next-intl'
 import { useAuthStore } from '@/components/providers/StoreProvider'
-import { getApiBase } from '@/lib/auth-api'
+import { csrfHeaders, getApiBase } from '@/lib/auth-api'
 import { useRouter } from '@/i18n/navigation'
 import { withNext } from '@/lib/auth-redirect'
 
@@ -78,7 +78,7 @@ export function useApiClient() {
     try {
       const refreshResponse = await fetch(`${getApiBase()}/auth/refresh`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
         credentials: 'include',
       })
 
