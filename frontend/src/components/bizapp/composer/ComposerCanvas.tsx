@@ -40,6 +40,7 @@ import {
   LayoutTemplate,
   List as ListIcon,
   Loader2,
+  MessagesSquare,
   Moon,
   MoreHorizontal,
   Pencil,
@@ -95,6 +96,7 @@ import { LIFECYCLE_HOOKS, nextHookLabel } from "@/lib/bizapp-hooks";
 import { useComposerHistory } from "./use-composer-history";
 import { useManifestValidation } from "./use-manifest-validation";
 import { ValidationPanel } from "./ValidationPanel";
+import { ConversationalTab } from "./ConversationalTab";
 import { JsonTab } from "./JsonTab";
 import { ListView } from "./ListView";
 import {
@@ -145,7 +147,7 @@ export function ComposerCanvas({
       router.push("/admin/apps");
     }
   };
-  const [activeTab, setActiveTab] = useState<"canvas" | "list" | "json">("canvas");
+  const [activeTab, setActiveTab] = useState<"canvas" | "list" | "conversational" | "json">("canvas");
   const {
     manifest,
     revision: historyRevision,
@@ -238,6 +240,7 @@ export function ComposerCanvas({
   const viewOptions = [
     { id: "canvas" as const, label: t("canvasTab"), Icon: Workflow },
     { id: "list" as const, label: t("listTab"), Icon: ListIcon },
+    { id: "conversational" as const, label: t("conversationalTab"), Icon: MessagesSquare },
     { id: "json" as const, label: t("jsonTab"), Icon: Code },
   ];
   const currentView = viewOptions.find((view) => view.id === activeTab) ?? viewOptions[0];
@@ -890,6 +893,10 @@ export function ComposerCanvas({
             }}
             onAddEntity={handleAddEntity}
           />
+        )}
+
+        {activeTab === "conversational" && (
+          <ConversationalTab manifest={manifest} onChange={applyManifestEdit} />
         )}
 
         {activeTab === "json" && (

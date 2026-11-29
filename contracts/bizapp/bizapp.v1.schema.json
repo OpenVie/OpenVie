@@ -33,17 +33,7 @@
       "enum": ["jsonb", "typed"],
       "default": "jsonb"
     },
-    "rbac": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "read": { "$ref": "#/$defs/roleList" },
-        "write": { "$ref": "#/$defs/roleList" },
-        "delete": { "$ref": "#/$defs/roleList" },
-        "approve": { "$ref": "#/$defs/roleList" },
-        "submit": { "$ref": "#/$defs/roleList" }
-      }
-    },
+    "rbac": { "$ref": "#/$defs/rbac" },
     "entities": {
       "type": "array",
       "minItems": 1,
@@ -64,7 +54,19 @@
           "maxItems": 50,
           "items": { "type": "string", "maxLength": 200 }
         },
-        "description": { "type": "string", "maxLength": 2000 }
+        "description": { "type": "string", "maxLength": 2000 },
+        "actions": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "query": { "$ref": "#/$defs/actionExamples" },
+            "detail": { "$ref": "#/$defs/actionExamples" },
+            "create": { "$ref": "#/$defs/actionExamples" },
+            "update": { "$ref": "#/$defs/actionExamples" },
+            "archive": { "$ref": "#/$defs/actionExamples" },
+            "submit": { "$ref": "#/$defs/actionExamples" }
+          }
+        }
       }
     },
     "ui": {
@@ -152,6 +154,22 @@
         "label": { "$ref": "#/$defs/localized" }
       }
     },
+    "rbac": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "read": { "$ref": "#/$defs/roleList" },
+        "write": { "$ref": "#/$defs/roleList" },
+        "delete": { "$ref": "#/$defs/roleList" },
+        "approve": { "$ref": "#/$defs/roleList" },
+        "submit": { "$ref": "#/$defs/roleList" }
+      }
+    },
+    "actionExamples": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 200 },
+      "maxItems": 20
+    },
     "knowledgeConfig": {
       "type": "object",
       "required": ["project"],
@@ -182,6 +200,7 @@
           "items": { "$ref": "#/$defs/field" }
         },
         "knowledge": { "$ref": "#/$defs/knowledgeConfig" },
+        "rbac": { "$ref": "#/$defs/rbac" },
         "hooks": {
           "type": "object",
           "additionalProperties": false,

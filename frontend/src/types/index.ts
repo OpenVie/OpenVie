@@ -442,6 +442,8 @@ export interface BizAppBlock {
   params?: Record<string, unknown>;
 }
 
+export type BizAppActionKey = "query" | "detail" | "create" | "update" | "archive" | "submit";
+
 export interface BizAppManifest {
   schema: "bizapp.v1";
   kind: string;
@@ -455,6 +457,7 @@ export interface BizAppManifest {
   conversational?: {
     triggers?: string[];
     description?: string;
+    actions?: Partial<Record<BizAppActionKey, string[]>>;
   };
   ui?: {
     views: string[];

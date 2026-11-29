@@ -70,7 +70,10 @@ public class BizAppRuntimeApiImpl implements BizAppRuntimeApi {
             List<String> views = manifest.ui() != null && manifest.ui().views() != null ? manifest.ui().views() : List.of();
             List<EntityDetail> entityDetails = extractEntityDetails(manifest);
             List<String> triggers = manifest.conversational() != null ? manifest.conversational().triggers() : List.of();
-            if (triggers.isEmpty() || entityDetails.stream().allMatch(e -> e.fields().stream().allMatch(f -> f.optionAliases().isEmpty()))) {
+            Map<String, List<String>> actions = manifest.conversational() != null
+                    ? manifest.conversational().actions() : Map.of();
+            if (triggers.isEmpty() || actions.isEmpty()
+                    || entityDetails.stream().allMatch(e -> e.fields().stream().allMatch(f -> f.optionAliases().isEmpty()))) {
                 // Best-effort enrichment from the bundled disk manifest. MUST NOT
                 // route through a @Transactional marketplace method: an absent
                 // bundled template is an expected outcome for org-built apps
@@ -84,12 +87,16 @@ public class BizAppRuntimeApiImpl implements BizAppRuntimeApi {
                     if (triggers.isEmpty() && diskManifest.conversational() != null && diskManifest.conversational().triggers() != null) {
                         triggers = diskManifest.conversational().triggers();
                     }
+                    if (actions.isEmpty() && diskManifest.conversational() != null) {
+                        actions = diskManifest.conversational().actions();
+                    }
                     if (entityDetails.stream().allMatch(e -> e.fields().stream().allMatch(f -> f.optionAliases().isEmpty()))) {
                         entityDetails = extractEntityDetails(diskManifest);
                     }
                 }
             }
-            return new InstalledAppSummary(inst.getId(), inst.getKind(), name, inst.getVersion(), desc, entities, views, inst.getStatus(), entityDetails, triggers, nameVi);
+            return new InstalledAppSummary(inst.getId(), inst.getKind(), name, inst.getVersion(), desc, entities, views,
+                    inst.getStatus(), entityDetails, triggers, nameVi, actions);
         }).toList();
     }
 
@@ -104,6 +111,7 @@ public class BizAppRuntimeApiImpl implements BizAppRuntimeApi {
             String templateRef = "platform:" + kind;
             List<EntityDetail> entityDetails = List.of();
             List<String> triggers = List.of();
+            Map<String, List<String>> actions = Map.of();
             // Best-effort enrichment from the bundled disk manifest: absence or
             // unreadability is an everyday expected outcome ("skip, not fail").
             // Never call the @Transactional marketplace method from here — a
@@ -115,10 +123,12 @@ public class BizAppRuntimeApiImpl implements BizAppRuntimeApi {
                 entityDetails = extractEntityDetails(tmplManifest);
                 if (tmplManifest.conversational() != null) {
                     triggers = tmplManifest.conversational().triggers();
+                    actions = tmplManifest.conversational().actions();
                 }
             }
             List<String> entities = entityDetails.stream().map(EntityDetail::name).toList();
-            return new MarketplaceTemplateSummary(kind, name, version, desc, entities, List.of(), templateRef, entityDetails, triggers);
+            return new MarketplaceTemplateSummary(kind, name, version, desc, entities, List.of(), templateRef,
+                    entityDetails, triggers, actions);
         }).toList();
     }
 

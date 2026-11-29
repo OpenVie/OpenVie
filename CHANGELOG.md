@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Manifest action examples (`conversational.actions`)**: `bizapp.v1` gains an optional `actions` object (`query`, `detail`, `create`, `update`, `archive`, `submit`, 2–20 examples each, `{field}` placeholders allowed) that is now the single source of truth for what a user says to an app. The intent model reads every installed app's examples, `ManifestActionMatcher` replays them deterministically, and the composer gets a **Conversational** tab (triggers, description, per-action examples) with `BizApps.composer.conversational.*` strings in both locales. CRM, Booking and Signature Request ship with examples; the leave app's installed manifest was updated in place.
 - **Canonical BizApp block registry**: `contracts/bizapp/blocks.v1.json` now drives backend block types/hookable types and the frontend palette/defaults, so adding a block type starts in one place.
 - **Composer undo/redo**: `Ctrl/Cmd+Z`, `Shift+Ctrl/Cmd+Z` (and `Ctrl+Y`) restore manifest edits and node drags; validation paths now use stable names (`entities.devices`) and the API collects independent issues.
 - **Composer validation feedback**: `POST /bizapps/validate` now returns `issues: [{path, message}]`; the composer maps `entities.<name>`/`blocks.<id>` paths to the affected node and shows the red badge/tooltip instead of only the bottom panel.
@@ -21,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Workspace archive/restore audit + cache invalidation**: `WORKSPACE_ARCHIVED` now stores timestamp metadata; restore and legal-hold changes are audited and invalidate the cached tenant workspace snapshot.
 
 ### Removed
+- **Hardcoded intent gates and language-specific slot parsing**: `BizAppIntentRouter` no longer decides turns with Vietnamese/English keyword regexes, an app-selector model call, chit-chat/filler/detail/procedure fast paths, or `app.chat.intent-classify-all-turns`; every non-blank turn is classified once with the manifest in the prompt, and `TechnicalValueParser` keeps only UUID/ISO-date/email/phone parsing. `BizAppSlotAgent` drops honorific stripping, natural-language dates and Vietnamese boolean synonyms. Manifest drift is fixed in passing: `$defs.entity` now accepts `rbac`.
 - **Inert presentation block types**: `registry`, `form` and `timeline` are no longer valid entries in `manifest.blocks`; V26 strips them from drafts, installations and templates while preserving the corresponding `ui.views` tabs (`registry:<entity>`, `form:<entity>`, `timeline:<entity>`).
 
 ### Fixed

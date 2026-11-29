@@ -16,13 +16,14 @@ package com.openvie.api.chat.query;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.openvie.api.ai.api.AiInferenceApi;
+import com.openvie.api.ai.api.AiInferenceApi.StructuredJsonRequest;
+import com.openvie.api.ai.api.AiInferenceApi.StructuredJsonResponse;
 import com.openvie.api.bizapp.api.BizAppRuntimeApi;
-import com.openvie.api.chat.service.BizAppSlotAgent;
 import com.openvie.api.bizapp.api.BizAppRuntimeApi.EntityDetail;
 import com.openvie.api.bizapp.api.BizAppRuntimeApi.FieldDetail;
 import com.openvie.api.bizapp.api.BizAppRuntimeApi.InstalledAppSummary;
 import com.openvie.api.bizapp.api.BizAppRuntimeApi.MarketplaceTemplateSummary;
-import com.openvie.api.bizapp.api.BizAppRuntimeApi.AppActionOffer;
+import com.openvie.api.chat.service.BizAppSlotAgent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -30,11 +31,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
- * Verifies Task W7.3: Dry-run validation and record action card generation.
+ * Dry-run validation and record action card generation over model-supplied
+ * slots: PROPOSED cards carry a payload hash, INVALID cards carry the missing
+ * fields and no hash, and an unbound or catalog-only target yields no card.
  */
 class RecordActionDryRunTest {
 
@@ -51,31 +62,49 @@ class RecordActionDryRunTest {
     void setUp() {
         runtimeApi = mock(BizAppRuntimeApi.class);
         aiInferenceApi = mock(AiInferenceApi.class);
-        router = new BizAppIntentRouter(runtimeApi, aiInferenceApi, new ObjectMapper(),
-                new BizAppSlotAgent(aiInferenceApi, new ObjectMapper()));
+        BizAppSlotAgent slotAgent = new BizAppSlotAgent(aiInferenceApi, new ObjectMapper());
+        slotAgent.setSlotMode("regex");
+        router = new BizAppIntentRouter(runtimeApi, aiInferenceApi, new ObjectMapper(), slotAgent);
         router.setActionsEnabled(true);
         router.setRecordActionsEnabled(true);
 
+        when(runtimeApi.listInstalledSummary(tenantId)).thenReturn(List.of(crm()));
+        when(runtimeApi.listMarketplaceSummary(tenantId)).thenReturn(List.of());
+    }
+
+    private static InstalledAppSummary crm() {
         EntityDetail leads = new EntityDetail(
                 "leads", "Khách hàng tiềm năng",
                 List.of(
                         new FieldDetail("name", "string", true, "Tên khách hàng"),
                         new FieldDetail("phone", "string", false, "Số điện thoại"),
                         new FieldDetail("email", "string", false, "Email")
-                )
-        );
-
-        InstalledAppSummary crm = new InstalledAppSummary(
+                ));
+        return new InstalledAppSummary(
                 UUID.randomUUID(), "crm", "CRM Lite", 1, "Quản lý khách hàng",
-                List.of("leads"), List.of(), "ACTIVE", List.of(leads)
-        );
+                List.of("leads"), List.of(), "ACTIVE", List.of(leads), List.of("khách hàng"),
+                "CRM Lite",
+                Map.of("create", List.of("tạo lead mới")));
+    }
 
-        when(runtimeApi.listInstalledSummary(tenantId)).thenReturn(List.of(crm));
-        when(runtimeApi.listMarketplaceSummary(tenantId)).thenReturn(List.of());
+    private void intentModelReturns(String json) {
+        when(aiInferenceApi.completeJson(any(StructuredJsonRequest.class))).thenAnswer(invocation -> {
+            String prompt = invocation.<StructuredJsonRequest>getArgument(0).systemPrompt();
+            if (prompt != null && prompt.contains("bộ phân loại ý định")) {
+                return new StructuredJsonResponse(json, "vylinh", 80, 20);
+            }
+            return new StructuredJsonResponse("{}", "vylinh", 10, 5);
+        });
     }
 
     @Test
-    void completePromptGeneratesProposedRecordCardWithPayloadHash() {
+    void completeSlotsProduceAProposedCardWithPayloadHash() {
+        intentModelReturns("""
+                {"intent":"APP_RECORD_CREATE","appKind":"crm","entity":"leads",
+                 "fields":{"name":"Nguyễn Văn An","phone":"0912345678","email":"an@example.com"},
+                 "confidence":0.94,"reply":"","reason":"create"}
+                """);
+
         var result = router.route(tenantId, orgId, actorId, "ORG_OWNER",
                 "Thêm khách hàng tên Nguyễn Văn An, số điện thoại 0912345678, email an@example.com vào CRM",
                 "vi-VN", sessionId);
@@ -90,28 +119,25 @@ class RecordActionDryRunTest {
 
         @SuppressWarnings("unchecked")
         Map<String, Object> fields = (Map<String, Object>) card.get("fields");
-        assertNotNull(fields);
         assertEquals("Nguyễn Văn An", fields.get("name"));
-        assertEquals("0912345678", fields.get("phone"));
-        assertEquals("an@example.com", fields.get("email"));
-
-        assertNotNull(card.get("payloadHash"));
+        assertFalse(fields.containsKey("unknown_field"));
         assertTrue(String.valueOf(card.get("payloadHash")).startsWith("sha256:"));
     }
 
     @Test
-    void missingRequiredFieldGeneratesInvalidRecordCardWithoutHash() {
-        // Query without name (required field)
+    void missingRequiredFieldProducesAnInvalidCardWithoutHash() {
+        intentModelReturns("""
+                {"intent":"APP_RECORD_CREATE","appKind":"crm","entity":"leads",
+                 "fields":{"phone":"0912345678"},"confidence":0.94,"reply":"","reason":"create"}
+                """);
+
         var result = router.route(tenantId, orgId, actorId, "ORG_OWNER",
-                "Thêm vào CRM số điện thoại 0912345678",
-                "vi-VN", sessionId);
+                "Thêm vào CRM số điện thoại 0912345678", "vi-VN", sessionId);
 
         assertEquals(BizAppIntentRouter.Intent.APP_RECORD_CREATE, result.intent());
-        assertNotNull(result.actionCard());
-
         Map<String, Object> card = result.actionCard();
-        assertEquals("INVALID", card.get("status"), "Card must be marked INVALID when required fields are missing");
-        assertNull(card.get("payloadHash"), "Invalid card must not have a payload hash");
+        assertEquals("INVALID", card.get("status"));
+        assertNull(card.get("payloadHash"), "an invalid card must not carry a payload hash");
 
         @SuppressWarnings("unchecked")
         List<Map<String, String>> invalid = (List<Map<String, String>>) card.get("invalid");
@@ -119,113 +145,45 @@ class RecordActionDryRunTest {
         assertFalse(invalid.isEmpty());
         assertEquals("name", invalid.get(0).get("field"));
         assertEquals("REQUIRED", invalid.get(0).get("code"));
+        assertEquals("Prompt for remaining required fields", result.reason());
     }
 
     @Test
-    void askingToCreateRecordWhenAppNotInstalledOffersToInstallIt() {
-        // Booking is NOT installed, but available in catalog
-        MarketplaceTemplateSummary bookingTmpl = new MarketplaceTemplateSummary(
-                "booking", "Đặt lịch hẹn", 1, "App đặt lịch", List.of("bookings"), List.of(), "platform:booking",
-                List.of(new EntityDetail("bookings", "Lịch hẹn", List.of()))
-        );
-        when(runtimeApi.listMarketplaceSummary(tenantId)).thenReturn(List.of(bookingTmpl));
-        when(runtimeApi.offerInstall(tenantId, orgId, "booking", actorId)).thenReturn(
-                new AppActionOffer(UUID.randomUUID(), "bizapp.install", "booking", "Booking", 1, "App đặt lịch", "ORG_OWNER", "platform:booking")
-        );
+    void recordIntentForACatalogOnlyAppReturnsNoneInsteadOfACard() {
+        when(runtimeApi.listMarketplaceSummary(tenantId)).thenReturn(List.of(
+                new MarketplaceTemplateSummary("booking", "Đặt lịch hẹn", 1, "App đặt lịch",
+                        List.of("bookings"), List.of(), "platform:booking")));
+        intentModelReturns("""
+                {"intent":"APP_RECORD_CREATE","appKind":"booking","entity":"bookings",
+                 "fields":{},"confidence":0.9,"reply":"","reason":"create"}
+                """);
 
         var result = router.route(tenantId, orgId, actorId, "ORG_OWNER",
-                "Bạn có thể tạo lịch hẹn cho tôi không?", "vi-VN", sessionId);
+                "Tạo lịch hẹn cho tôi", "vi-VN", sessionId);
 
-        assertEquals(BizAppIntentRouter.Intent.INSTALL, result.intent());
-        assertEquals("booking", result.appKind());
-        assertNotNull(result.actionCard());
-        assertEquals("PROPOSED", result.actionCard().get("status"));
-        assertEquals("bizapp.install", result.actionCard().get("kind"));
-        assertTrue(result.reply().contains("Đặt lịch hẹn") || result.reply().contains("Booking"));
+        assertEquals(BizAppIntentRouter.Intent.NONE, result.intent());
+        assertNull(result.actionCard());
+        verify(runtimeApi, never()).offerInstall(any(), any(), any(), any());
     }
 
     @Test
-    void askingToCreateRecordWhenAppIsInstalledPromptsForDetails() {
-        EntityDetail appointments = new EntityDetail(
-                "bookings", "Lịch hẹn",
-                List.of(new FieldDetail("title", "string", true, "Tiêu đề cuộc hẹn"))
-        );
-        InstalledAppSummary booking = new InstalledAppSummary(
-                UUID.randomUUID(), "booking", "Booking", 1, "App đặt lịch",
-                List.of("bookings"), List.of(), "ACTIVE", List.of(appointments)
-        );
-        when(runtimeApi.listInstalledSummary(tenantId)).thenReturn(List.of(booking));
+    void createWithoutAnySlotListsTheManifestFields() {
+        intentModelReturns("""
+                {"intent":"APP_RECORD_CREATE","appKind":"crm","entity":"leads",
+                 "fields":{},"confidence":0.9,"reply":"","reason":"create"}
+                """);
 
         var result = router.route(tenantId, orgId, actorId, "ORG_OWNER",
-                "Bạn có thể tạo lịch hẹn cho tôi không?", "vi-VN", sessionId);
+                "Tạo một lead mới giúp tôi", "vi-VN", sessionId);
 
         assertEquals(BizAppIntentRouter.Intent.APP_RECORD_CREATE, result.intent());
-        assertEquals("booking", result.appKind());
-        assertNull(result.actionCard(), "Should not create action card without any fields");
-        assertTrue(result.reply().contains("thông tin chi tiết") || result.reply().contains("details"));
+        assertNull(result.actionCard(), "no card without any slot value");
+        assertEquals("Awaiting record details", result.reason());
+        assertTrue(result.reply().contains("Tên khách hàng"), result.reply());
     }
 
     @Test
-    void multiTurnContextLookbackMaintainsAppContextAcrossFillerTurns() {
-        EntityDetail appointments = new EntityDetail(
-                "bookings", "Lịch hẹn",
-                List.of(
-                        new FieldDetail("customerName", "string", true, "Tên khách"),
-                        new FieldDetail("bookingDate", "string", true, "Thời gian"),
-                        new FieldDetail("service", "enum", false, "Dịch vụ")
-                )
-        );
-        InstalledAppSummary booking = new InstalledAppSummary(
-                UUID.randomUUID(), "booking", "Booking", 1, "Đặt lịch hẹn",
-                List.of("bookings"), List.of(), "ACTIVE", List.of(appointments)
-        );
-        when(runtimeApi.listInstalledSummary(tenantId)).thenReturn(List.of(booking));
-
-        com.openvie.api.chat.model.ChatMessage turn1User = new com.openvie.api.chat.model.ChatMessage();
-        turn1User.setRole("user");
-        turn1User.setContent("Bạn có thể giúp tôi tạo lịch không");
-
-        com.openvie.api.chat.model.ChatMessage turn1Bot = new com.openvie.api.chat.model.ChatMessage();
-        turn1Bot.setRole("assistant");
-        turn1Bot.setContent("Tôi có thể giúp bạn tạo lịch hẹn trong Booking. Vui lòng cho tôi biết thông tin chi tiết nhé!");
-
-        // Turn 2: User filler turn ("Chờ tôi tý tôi đi lấy thông tin đã")
-        var turn2Result = router.route(tenantId, orgId, actorId, "ORG_OWNER",
-                "Chờ tôi tý tôi đi lấy thông tin đã", "vi-VN", sessionId, List.of(turn1User, turn1Bot));
-        assertEquals(BizAppIntentRouter.Intent.APP_RECORD_CREATE, turn2Result.intent(), "Filler turn must stay in app context");
-        assertEquals("booking", turn2Result.appKind());
-        assertNull(turn2Result.actionCard());
-        assertTrue(turn2Result.reply().contains("chuẩn bị thông tin"));
-
-        com.openvie.api.chat.model.ChatMessage turn2User = new com.openvie.api.chat.model.ChatMessage();
-        turn2User.setRole("user");
-        turn2User.setContent("Chờ tôi tý tôi đi lấy thông tin đã");
-
-        com.openvie.api.chat.model.ChatMessage turn2Bot = new com.openvie.api.chat.model.ChatMessage();
-        turn2Bot.setRole("assistant");
-        turn2Bot.setContent(turn2Result.reply());
-
-        // Turn 3: User replies with time and name ("Hôm nay 13h45, Nguyễn Văn A")
-        var turn3Result = router.route(tenantId, orgId, actorId, "ORG_OWNER",
-                "Hôm nay 13h45, Nguyễn Văn A", "vi-VN", sessionId, List.of(turn1User, turn1Bot, turn2User, turn2Bot));
-
-        assertEquals(BizAppIntentRouter.Intent.APP_RECORD_CREATE, turn3Result.intent(), "Turn 3 must stay in app context without going to RAG");
-        assertEquals("booking", turn3Result.appKind());
-        assertNotNull(turn3Result.actionCard(), "Both required fields present => generates action card");
-
-        Map<String, Object> card = turn3Result.actionCard();
-        assertEquals("PROPOSED", card.get("status"));
-        assertEquals("bizapp.record.create", card.get("kind"));
-        assertEquals("booking", card.get("appKind"));
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> fields = (Map<String, Object>) card.get("fields");
-        assertEquals("Nguyễn Văn A", fields.get("customerName"));
-        assertEquals(java.time.LocalDate.now().toString(), fields.get("bookingDate"));
-    }
-
-    @Test
-    void enumValidationReportsInvalidOptionAndAliasMatchesValidOption() {
+    void invalidEnumIsDroppedAndTheReplyListsTheOptions() {
         EntityDetail appointments = new EntityDetail(
                 "bookings", "Lịch hẹn",
                 List.of(
@@ -234,155 +192,57 @@ class RecordActionDryRunTest {
                                 "service", "enum", true, "Dịch vụ",
                                 List.of("consultation", "tour", "meeting-room"),
                                 null,
-                                Map.of("consultation", "Tư vấn", "tour", "Tham quan", "meeting-room", "Phòng họp"),
-                                Map.of("consultation", List.of("tư vấn", "tu van"), "tour", List.of("tham quan"), "meeting-room", List.of("phòng họp"))
-                        ),
-                        new FieldDetail("bookingDate", "string", true, "Thời gian")
-                )
-        );
-        InstalledAppSummary booking = new InstalledAppSummary(
-                UUID.randomUUID(), "booking", "Booking", 1, "Đặt lịch hẹn",
-                List.of("bookings"), List.of(), "ACTIVE", List.of(appointments)
-        );
-        when(runtimeApi.listInstalledSummary(tenantId)).thenReturn(List.of(booking));
+                                Map.of("consultation", "Tư vấn", "tour", "Tham quan"),
+                                Map.of("consultation", List.of("tư vấn", "tu van"))),
+                        new FieldDetail("bookingDate", "string", false, "Thời gian")
+                ));
+        when(runtimeApi.listInstalledSummary(tenantId)).thenReturn(List.of(
+                new InstalledAppSummary(UUID.randomUUID(), "booking", "Booking", 1, "Đặt lịch hẹn",
+                        List.of("bookings"), List.of(), "ACTIVE", List.of(appointments))));
 
-        // 1. User says "khách là Nguyễn Văn A, Service là xây dựng, hôm nay 14h"
-        // Name must be cleaned to "Nguyễn Văn A" (no "khách là")
-        // "xây dựng" is not in ["consultation", "tour", "meeting-room"] => INVALID card with helpful prompt
-        var result = router.route(tenantId, orgId, actorId, "ORG_OWNER",
-                "Tạo lịch hẹn cho khách là Nguyễn Văn A, Service là xây dựng, hôm nay 14h", "vi-VN", sessionId);
+        intentModelReturns("""
+                {"intent":"APP_RECORD_CREATE","appKind":"booking","entity":"bookings",
+                 "fields":{"customerName":"Nguyễn Văn A","service":"xây dựng"},
+                 "confidence":0.9,"reply":"","reason":"create"}
+                """);
+        var invalid = router.route(tenantId, orgId, actorId, "ORG_OWNER",
+                "Tạo lịch hẹn cho khách Nguyễn Văn A, dịch vụ xây dựng", "vi-VN", sessionId);
 
-        assertEquals(BizAppIntentRouter.Intent.APP_RECORD_CREATE, result.intent());
-        assertNotNull(result.actionCard());
-        assertEquals("INVALID", result.actionCard().get("status"));
-
+        assertEquals("INVALID", invalid.actionCard().get("status"));
         @SuppressWarnings("unchecked")
-        Map<String, Object> fields = (Map<String, Object>) result.actionCard().get("fields");
-        assertEquals("Nguyễn Văn A", fields.get("customerName"), "Name must be stripped of 'khách là' prefix");
-        assertFalse(fields.containsKey("name"), "Extraneous 'name' key must not be present when entity has customerName");
-        assertFalse(fields.containsKey("customerEmail"), "Unspecified optional fields must not be injected");
+        Map<String, Object> invalidFields = (Map<String, Object>) invalid.actionCard().get("fields");
+        assertEquals("Nguyễn Văn A", invalidFields.get("customerName"));
+        assertFalse(invalidFields.containsKey("service"), "an unknown enum value is dropped");
+        assertTrue(invalid.reply().contains("consultation"), invalid.reply());
 
-        // Reply must guide user about valid options
-        assertTrue(result.reply().contains("consultation") || result.reply().contains("Dịch vụ"));
+        intentModelReturns("""
+                {"intent":"APP_RECORD_CREATE","appKind":"booking","entity":"bookings",
+                 "fields":{"customerName":"Nguyễn Văn A","service":"tư vấn"},
+                 "confidence":0.9,"reply":"","reason":"create"}
+                """);
+        var valid = router.route(tenantId, orgId, actorId, "ORG_OWNER",
+                "Tạo lịch hẹn cho khách Nguyễn Văn A, dịch vụ tư vấn", "vi-VN", sessionId);
 
-        // 2. User says "Dịch vụ là tư vấn" => maps to "consultation"
-        var validResult = router.route(tenantId, orgId, actorId, "ORG_OWNER",
-                "Tạo lịch hẹn cho khách là Nguyễn Văn A, Dịch vụ là tư vấn, hôm nay 14h", "vi-VN", sessionId);
-
-        assertEquals(BizAppIntentRouter.Intent.APP_RECORD_CREATE, validResult.intent());
-        assertNotNull(validResult.actionCard());
-        assertEquals("PROPOSED", validResult.actionCard().get("status"), "Valid enum must produce PROPOSED card");
-
+        assertEquals("PROPOSED", valid.actionCard().get("status"));
         @SuppressWarnings("unchecked")
-        Map<String, Object> validFields = (Map<String, Object>) validResult.actionCard().get("fields");
-        assertEquals("consultation", validFields.get("service"), "'tư vấn' must map to 'consultation'");
-        assertEquals("Nguyễn Văn A", validFields.get("customerName"));
-        assertEquals(java.time.LocalDate.now().toString(), validFields.get("bookingDate"));
+        Map<String, Object> validFields = (Map<String, Object>) valid.actionCard().get("fields");
+        assertEquals("consultation", validFields.get("service"),
+                "the manifest's option alias maps 'tư vấn' to 'consultation'");
     }
 
     @Test
-    void lapLichVoiKhachHangRoutesToBookingWithoutRAG() {
-        EntityDetail appointments = new EntityDetail(
-                "bookings", "Lịch hẹn",
-                List.of(
-                        new FieldDetail("customerName", "string", true, "Tên khách"),
-                        new FieldDetail("service", "enum", true, "Dịch vụ", List.of("consultation", "tour", "meeting-room")),
-                        new FieldDetail("bookingDate", "string", true, "Thời gian")
-                )
-        );
-        InstalledAppSummary booking = new InstalledAppSummary(
-                UUID.randomUUID(), "booking", "Booking", 1, "Đặt lịch hẹn",
-                List.of("bookings"), List.of(), "ACTIVE", List.of(appointments),
-                List.of("lập lịch", "đặt lịch", "hẹn lịch")
-        );
-        when(runtimeApi.listInstalledSummary(tenantId)).thenReturn(List.of(booking));
-
-        // User prompt: "Bạn có thể lập lịch với khách hàng giúp tôi không?"
-        var result = router.route(tenantId, orgId, actorId, "ORG_OWNER",
-                "Bạn có thể lập lịch với khách hàng giúp tôi không?", "vi-VN", sessionId);
-
-        assertEquals(BizAppIntentRouter.Intent.APP_RECORD_CREATE, result.intent(),
-                "Must route to APP_RECORD_CREATE for booking, never to document RAG (NONE)");
-        assertEquals("booking", result.appKind());
-        assertNull(result.actionCard(), "General capability question without fields should not produce a card yet");
-        assertTrue(result.reply().contains("Booking") && result.reply().contains("thông tin chi tiết"),
-                "Must prompt for details conversationally");
-    }
-
-    @Test
-    void relativeDateAndTimeToIsoResolutionTest() {
-        EntityDetail leads = new EntityDetail(
-                "leads", "Khách hàng",
-                List.of(
-                        new FieldDetail("name", "string", true, "Tên khách hàng"),
-                        new FieldDetail("visit_date", "date", false, "Ngày hẹn"),
-                        new FieldDetail("visit_time", "string", false, "Giờ hẹn"),
-                        new FieldDetail("notes", "string", false, "Ghi chú")
-                )
-        );
-        InstalledAppSummary crm = new InstalledAppSummary(
-                UUID.randomUUID(), "crm", "CRM Lite", 1, "Quản lý khách hàng",
-                List.of("leads"), List.of(), "ACTIVE", List.of(leads),
-                List.of("khách hàng", "lead")
-        );
-        when(runtimeApi.listInstalledSummary(tenantId)).thenReturn(List.of(crm));
+    void updateWithoutFieldsAsksWhichFieldToChange() {
+        UUID recordId = UUID.fromString("2b5c16f9-858b-4e29-8a57-cab416b94789");
+        intentModelReturns("""
+                {"intent":"APP_RECORD_UPDATE","appKind":"crm","entity":"leads",
+                 "fields":{},"confidence":0.9,"reply":"","reason":"update"}
+                """);
 
         var result = router.route(tenantId, orgId, actorId, "ORG_OWNER",
-                "Thêm khách hàng Nguyễn Văn A, hôm nay 17h20, ghi chú thăm văn phòng", "vi-VN", sessionId);
+                "Cập nhật lead " + recordId, "vi-VN", sessionId);
 
-        assertEquals(BizAppIntentRouter.Intent.APP_RECORD_CREATE, result.intent());
-        assertNotNull(result.actionCard());
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> fields = (Map<String, Object>) result.actionCard().get("fields");
-        assertEquals("Nguyễn Văn A", fields.get("name"));
-        assertEquals(java.time.LocalDate.now().toString(), fields.get("visit_date"), "'hôm nay' must resolve to actual ISO date");
-        assertEquals("17:20", fields.get("visit_time"), "'17h20' must resolve to '17:20'");
-        assertEquals("thăm văn phòng", fields.get("notes"));
-    }
-
-    @Test
-    void dayOfWeekAndNextWeekResolutionTest() {
-        EntityDetail appointments = new EntityDetail(
-                "appointments", "Lịch hẹn",
-                List.of(
-                        new FieldDetail("customerName", "string", true, "Tên khách", null, null),
-                        new FieldDetail("bookingDate", "date", true, "Ngày hẹn", null, null),
-                        new FieldDetail("bookingTime", "string", false, "Giờ hẹn", null, null)
-                )
-        );
-        InstalledAppSummary booking = new InstalledAppSummary(
-                UUID.randomUUID(), "booking", "Booking", 1, "Đặt lịch hẹn",
-                List.of("appointments"), List.of(), "ACTIVE", List.of(appointments),
-                List.of("đặt lịch", "lịch hẹn", "hẹn lịch", "booking")
-        );
-        when(runtimeApi.listInstalledSummary(tenantId)).thenReturn(List.of(booking));
-
-        java.time.LocalDate today = java.time.LocalDate.now();
-        int currentDow = today.getDayOfWeek().getValue();
-        java.time.LocalDate mondayNextWeek = today.minusDays(currentDow - 1).plusDays(7);
-        java.time.LocalDate nextTuesday = mondayNextWeek.plusDays(1); // Tuesday = Monday + 1
-
-        // 1. Vietnamese "thứ 3 tuần sau 14h"
-        var resVi = router.route(tenantId, orgId, actorId, "ORG_OWNER",
-                "Lập lịch hẹn khách hàng Trần Bình, thứ 3 tuần sau 14h", "vi-VN", sessionId);
-        assertEquals(BizAppIntentRouter.Intent.APP_RECORD_CREATE, resVi.intent());
-        assertNotNull(resVi.actionCard());
-        @SuppressWarnings("unchecked")
-        Map<String, Object> fieldsVi = (Map<String, Object>) resVi.actionCard().get("fields");
-        assertEquals("Trần Bình", fieldsVi.get("customerName"));
-        assertEquals(nextTuesday.toString(), fieldsVi.get("bookingDate"), "'thứ 3 tuần sau' must resolve to next Tuesday ISO date");
-        assertEquals("14:00", fieldsVi.get("bookingTime"), "'14h' must resolve to '14:00'");
-
-        // 2. English "next Tuesday 2pm"
-        var resEn = router.route(tenantId, orgId, actorId, "ORG_OWNER",
-                "Schedule booking customer John Doe, next Tuesday 2pm", "en-US", sessionId);
-        assertEquals(BizAppIntentRouter.Intent.APP_RECORD_CREATE, resEn.intent());
-        assertNotNull(resEn.actionCard());
-        @SuppressWarnings("unchecked")
-        Map<String, Object> fieldsEn = (Map<String, Object>) resEn.actionCard().get("fields");
-        assertEquals("John Doe", fieldsEn.get("customerName"));
-        assertEquals(nextTuesday.toString(), fieldsEn.get("bookingDate"), "'next Tuesday' must resolve to next Tuesday ISO date");
-        assertEquals("14:00", fieldsEn.get("bookingTime"), "'2pm' must resolve to '14:00'");
+        assertEquals(BizAppIntentRouter.Intent.APP_RECORD_UPDATE, result.intent());
+        assertNull(result.actionCard());
+        assertTrue(result.reply().contains("trường nào"), result.reply());
     }
 }

@@ -21,7 +21,6 @@ app:
     bizapp-actions:
       enabled: ${CHAT_BIZAPP_ACTIONS_ENABLED:true}
     intent-confidence-threshold: ${CHAT_INTENT_CONFIDENCE_THRESHOLD:0.75}
-    intent-classify-all-turns: ${CHAT_INTENT_CLASSIFY_ALL_TURNS:false}
   documents:
     video-uploads-enabled: ${VIDEO_UPLOADS_ENABLED:true}
     audio-uploads-enabled: ${ASR_UPLOADS_ENABLED:${AUDIO_UPLOADS_ENABLED:true}}

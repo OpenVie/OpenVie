@@ -16,6 +16,8 @@ package com.openvie.api.chat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.openvie.api.ai.api.AiInferenceApi;
+import com.openvie.api.ai.api.AiInferenceApi.StructuredJsonRequest;
+import com.openvie.api.ai.api.AiInferenceApi.StructuredJsonResponse;
 import com.openvie.api.bizapp.api.BizAppRuntimeApi;
 import com.openvie.api.bizapp.api.BizAppRuntimeApi.EntityDetail;
 import com.openvie.api.bizapp.api.BizAppRuntimeApi.FieldDetail;
@@ -112,6 +114,14 @@ class AnyInstalledAppInteractionTest {
 
     @Test
     void customAppSupportsFullCreateAndExecuteCycle() {
+        when(aiInferenceApi.completeJson(any(StructuredJsonRequest.class))).thenReturn(
+                new StructuredJsonResponse(
+                        "{\"intent\":\"APP_RECORD_CREATE\",\"appKind\":\"equipment-tracker\","
+                                + "\"entity\":\"equipments\",\"fields\":{\"name\":\"Máy chiếu Sony\","
+                                + "\"serial\":\"MC01\"},\"confidence\":0.93,\"reply\":\"\","
+                                + "\"reason\":\"imperative create\"}",
+                        "vylinh", 80, 20));
+
         // 1. Chat: User requests to create equipment in the custom app
         var routingResult = router.route(
                 tenantId, orgId, actorId, "ORG_OWNER",

@@ -330,6 +330,28 @@
         "filterLess": "less than",
         "filterAtMost": "at most",
         "filterEmpty": "is empty"
+      },
+      "conversationalTab": "Conversational",
+      "conversational": {
+        "title": "Conversational behaviour",
+        "triggers": "Trigger phrases",
+        "triggersHint": "Phrases a user says to reach this app. Each phrase also names the app for the intent model.",
+        "description": "Description",
+        "actions": "Action examples",
+        "actionsHint": "Utterances a user says for each action. Examples may contain '{field}' placeholders that the runtime fills from the conversation.",
+        "action": {
+          "query": "Query (questions and data lookups)",
+          "detail": "Detail (what the app has)",
+          "create": "Create",
+          "update": "Update",
+          "archive": "Archive",
+          "submit": "Submit for approval"
+        },
+        "add": "Add",
+        "remove": "Remove",
+        "examplePlaceholder": "e.g. ai đang nghỉ",
+        "maxExamples": "Maximum {max} examples per list.",
+        "emptyExamples": "No examples yet."
       }
     },
     "unknownEntity": "Unknown entity “{entity}”.",

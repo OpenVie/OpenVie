@@ -177,7 +177,23 @@ public class BizAppDraftService {
                     - "onCreate": ["blockId"] (runs when a record is created)
                     - "onUpdate": ["blockId"] (runs when updated, e.g. requesting approval on stage changes)
                     - "onDecide": ["blockId"] (runs after approval verdict, e.g. sending notification email; NEVER target approval_workitem here)
-                12. conversational: {"triggers": ["..."], "description": "..."} with 3-8 natural Vietnamese and/or English phrases a user would say to operate this app (e.g. "tạo phiếu xin mua", "đề nghị mua sắm"). Avoid generic phrases such as "quản lý" alone.
+                12. conversational: {"triggers": [...], "description": "...", "actions": {...}}. Required:
+                    - triggers: 3-8 natural Vietnamese and/or English phrases a user would say to operate this app (e.g. "tạo phiếu xin mua", "đề nghị mua sắm"). Avoid generic phrases such as "quản lý" alone.
+                    - description: one sentence describing the app.
+                    - actions: an object with 2-5 example utterances for every action the app supports. Allowed keys are exactly "query", "detail", "create", "update", "archive", "submit"; omit a key only when the app cannot perform that action. Examples are user messages, not field values: they may contain {field_name} placeholders that the runtime fills from the conversation. Never exceed 20 examples per action or 200 characters per example. Do not invent a key.
+                    Literal shape:
+                    "conversational": {
+                      "triggers": ["nghỉ phép", "đơn xin nghỉ"],
+                      "description": "Đơn xin nghỉ phép của nhân viên",
+                      "actions": {
+                        "query": ["ai đang nghỉ", "lý do nghỉ của {employee_name}"],
+                        "detail": ["đơn nghỉ phép có những trường gì"],
+                        "create": ["tạo đơn nghỉ cho {employee_name}"],
+                        "update": ["sửa đơn nghỉ của {employee_name}"],
+                        "archive": ["hủy đơn nghỉ của {employee_name}"],
+                        "submit": ["gửi duyệt đơn nghỉ của {employee_name}"]
+                      }
+                    }
                 """;
 
         String userPrompt = "Create an application manifest for: " + request.prompt();

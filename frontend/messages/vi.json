@@ -330,6 +330,28 @@
         "filterLess": "nhỏ hơn",
         "filterAtMost": "nhiều nhất",
         "filterEmpty": "trống"
+      },
+      "conversationalTab": "Hội thoại",
+      "conversational": {
+        "title": "Hành vi hội thoại",
+        "triggers": "Cụm từ kích hoạt",
+        "triggersHint": "Cụm từ người dùng nói để gọi ứng dụng này. Mỗi cụm từ cũng giúp mô hình nhận diện ứng dụng.",
+        "description": "Mô tả",
+        "actions": "Ví dụ hành động",
+        "actionsHint": "Câu người dùng nói cho từng hành động. Ví dụ có thể chứa '{field}' và hệ thống sẽ điền giá trị thật từ hội thoại.",
+        "action": {
+          "query": "Hỏi đáp (câu hỏi, tra cứu dữ liệu)",
+          "detail": "Chi tiết (ứng dụng có gì)",
+          "create": "Tạo mới",
+          "update": "Cập nhật",
+          "archive": "Hủy / lưu trữ",
+          "submit": "Gửi duyệt"
+        },
+        "add": "Thêm",
+        "remove": "Xóa",
+        "examplePlaceholder": "ví dụ: ai đang nghỉ",
+        "maxExamples": "Tối đa {max} ví dụ cho mỗi danh sách.",
+        "emptyExamples": "Chưa có ví dụ nào."
       }
     },
     "unknownEntity": "Không tìm thấy thực thể “{entity}”.",

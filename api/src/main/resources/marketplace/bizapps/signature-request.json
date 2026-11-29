@@ -4,7 +4,7 @@
     "author": "LinkedNodeDigital",
     "license": "Apache-2.0",
     "source": "bundled",
-    "sha256": "5fb3a72cff439aac835f1ae70f6933218f2847b19b867fc7974433a48384de8a",
+    "sha256": "98e3d454bee8fee2aea1acb93f8745428b0bd66bc8fb876d0ee18a8f91f2f928",
     "generator": "human",
     "model": null,
     "changes": []
@@ -41,7 +41,28 @@
         "signature",
         "signature-request"
       ],
-      "description": "Quy trình trình ký và ký số tài liệu điện tử"
+      "description": "Quy trình trình ký và ký số tài liệu điện tử",
+      "actions": {
+        "query": [
+          "yêu cầu ký nào đang chờ",
+          "trạng thái ký của {title}"
+        ],
+        "detail": [
+          "yêu cầu ký có những trường gì"
+        ],
+        "create": [
+          "tạo yêu cầu ký"
+        ],
+        "update": [
+          "cập nhật yêu cầu ký"
+        ],
+        "archive": [
+          "hủy yêu cầu ký"
+        ],
+        "submit": [
+          "gửi yêu cầu ký"
+        ]
+      }
     },
     "entities": [
       {

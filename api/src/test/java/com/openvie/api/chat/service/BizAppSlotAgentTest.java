@@ -121,14 +121,15 @@ class BizAppSlotAgentTest {
     }
 
     @Test
-    void extractSlotsResolvesNaturalDatesAgainstToday() {
+    void extractSlotsDropsNaturalLanguageDates() {
         when(aiInferenceApi.completeJson(any())).thenReturn(new StructuredJsonResponse(
                 "{\"fields\":{\"bookingDate\":\"hôm nay\"}}", "vylinh", 100, 10
         ));
 
         Map<String, Object> slots = agent.extractSlots(bookingEntity, "Booking", "vi-VN", List.of(), "hôm nay");
 
-        assertEquals(LocalDate.now().toString(), slots.get("bookingDate"));
+        assertFalse(slots.containsKey("bookingDate"),
+                "only ISO dates are accepted; natural-language dates are the model's job");
     }
 
     @Test
@@ -249,24 +250,15 @@ class BizAppSlotAgentTest {
     }
 
     @Test
-    void formsOfAddressAreNotPartOfTheStoredName() {
+    void nameSlotsAreStoredVerbatim() {
         when(aiInferenceApi.completeJson(any())).thenReturn(new StructuredJsonResponse(
                 "{\"fields\":{\"customerName\":\"anh Trường Giang\"}}", "vylinh", 100, 10));
 
         Map<String, Object> slots = agent.extractSlots(bookingEntity, "Booking", "vi-VN", List.of(),
                 "Ừ nhầm anh Trường Giang, giang@example.com");
 
-        assertEquals("Trường Giang", slots.get("customerName"));
-    }
-
-    @Test
-    void honorificStrippingKeepsGivenNamesThatLookLikeOne() {
-        assertEquals("Trấn Thành", BizAppIntentRouter.stripHonorific("anh Trấn Thành"));
-        assertEquals("Lan", BizAppIntentRouter.stripHonorific("chị Lan"));
-        assertEquals("Nguyễn Văn B", BizAppIntentRouter.stripHonorific("Mr. Nguyễn Văn B"));
-        assertEquals("Anh Thư", BizAppIntentRouter.stripHonorific("Anh Thư"), "capitalized given name is a name");
-        assertEquals("anh", BizAppIntentRouter.stripHonorific("anh"), "nothing follows, nothing to strip");
-        assertEquals("Trấn Thành", BizAppIntentRouter.cleanNameValue("tên khách là anh Trấn Thành"));
+        assertEquals("anh Trường Giang", slots.get("customerName"),
+                "no honorific rules in code: the model decides what the name is");
     }
 
     @Test

@@ -16,6 +16,8 @@ package com.openvie.api.chat.query;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.openvie.api.ai.api.AiInferenceApi;
+import com.openvie.api.ai.api.AiInferenceApi.StructuredJsonRequest;
+import com.openvie.api.ai.api.AiInferenceApi.StructuredJsonResponse;
 import com.openvie.api.bizapp.api.BizAppRuntimeApi;
 import com.openvie.api.bizapp.api.BizAppRuntimeApi.InstalledAppSummary;
 import com.openvie.api.chat.service.BizAppSlotAgent;
@@ -79,6 +81,12 @@ class RecordKillSwitchNeutralityTest {
         );
         when(runtimeApi.listInstalledSummary(tenantId)).thenReturn(List.of(crm));
         when(runtimeApi.listMarketplaceSummary(tenantId)).thenReturn(List.of());
+        when(aiInferenceApi.completeJson(any(StructuredJsonRequest.class))).thenReturn(
+                new StructuredJsonResponse(
+                        "{\"intent\":\"APP_RECORD_CREATE\",\"appKind\":\"crm\",\"entity\":\"leads\","
+                                + "\"fields\":{\"name\":\"Nguyễn Văn An\"},\"confidence\":0.9,"
+                                + "\"reply\":\"\",\"reason\":\"create\"}",
+                        "vylinh", 40, 10));
 
         var result = router.route(tenantId, orgId, actorId, "ORG_OWNER",
                 "Thêm khách hàng Nguyễn Văn An vào CRM", "vi-VN", sessionId);

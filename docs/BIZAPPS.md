@@ -63,7 +63,7 @@ Unknown keys are rejected with corrective hints (`maxLength` → "the contract k
 | `rbac` | `read/write/delete/approve/submit` → role arrays | see §2.3 | |
 | `entities` | 1..20 | — | required |
 | `blocks` | ≤40 | — | |
-| `conversational` | `{triggers[≤50 ×≤200], description≤2000}` | — | semantic routing hints |
+| `conversational` | `{triggers[≤50 ×≤200], description≤2000, actions}` | — | routing hints and action examples |
 | `ui` | `{views[≤20], layout}` | — | runtime order + canvas coordinates |
 
 ### 2.2 `entities` & `fields`
@@ -146,7 +146,28 @@ write; `onDecide` is fully best-effort. `BIZAPP_HOOK_EXECUTED`/`BIZAPP_HOOK_FAIL
 `triggers` and `description` help the semantic router pick this app when the message does not name the kind.
 Avoid generic phrases such as "manage".
 
-#### 2.8 Minimal example
+`actions` (optional) is the **single source of truth** for what a user says to each action. The object accepts
+exactly the keys `query`, `detail`, `create`, `update`, `archive`, `submit`; each holds 2–20 examples of at most
+200 characters. Examples are user utterances, not field values, and may contain `{field_name}` placeholders —
+placeholders are ignored while matching and the slot agent fills the real values from the conversation.
+
+```json
+"conversational": {
+  "triggers": ["leave request", "time-off request"],
+  "description": "Leave request of an employee",
+  "actions": {
+    "query": ["who is on leave", "leave reason for {employee_name}"],
+    "create": ["create leave request for {employee_name}"],
+    "submit": ["submit leave request for {employee_name}"]
+  }
+}
+```
+
+Every non-blank chat turn is classified exactly **once** by the intent model, with the action examples of all
+installed apps in the prompt; `ManifestActionMatcher` replays those examples deterministically and is only a
+fallback for `APP_DATA` and `APP_DETAIL`. Adding an example in the composer changes routing with no code change.
+
+### 2.8 Minimal example
 
 ```json
 {
