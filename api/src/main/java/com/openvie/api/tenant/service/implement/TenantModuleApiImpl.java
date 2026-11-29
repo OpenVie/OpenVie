@@ -94,6 +94,13 @@ public class TenantModuleApiImpl implements TenantIdentityApi {
 
     @Override
     @Transactional(readOnly = true)
+    public boolean isWorkspaceActive(java.util.UUID workspaceId) {
+        return workspaceId != null && tenantRepository.existsByIdAndStatus(
+                workspaceId, com.openvie.api.tenant.api.TenantStatus.ACTIVE);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public RegistrationStatus registrationStatus() {
         if (userRepository.count() == 0) {
             return new RegistrationStatus(true, false);
@@ -178,6 +185,20 @@ public class TenantModuleApiImpl implements TenantIdentityApi {
     public SsoLinkResult linkSsoIdentity(
             UUID orgId, String keycloakSubject, String email, boolean emailVerified) {
         return userManagementService.linkSsoIdentity(orgId, keycloakSubject, email, emailVerified);
+    }
+
+    @Override
+    @Transactional
+    public IdentitySnapshot provisionServiceAccount(
+            UUID orgId, UUID creatorId, UUID workspaceId, String workspaceRole, String displayName) {
+        return userManagementService.provisionServiceAccount(
+                orgId, creatorId, workspaceId, workspaceRole, displayName);
+    }
+
+    @Override
+    @Transactional
+    public void deactivateServiceAccount(UUID orgId, UUID serviceUserId, UUID actorId) {
+        userManagementService.deactivateServiceAccount(orgId, serviceUserId, actorId);
     }
 
     private IdentitySnapshot identity(User user) {

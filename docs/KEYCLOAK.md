@@ -1,92 +1,112 @@
+# Keycloak OIDC basic configuration
 
-## Cấu hình Cơ sở cho Keycloak OIDC
-Tài liệu này hướng dẫn cấu hình và vận hành nhà cung cấp danh tính Keycloak OIDC cho nền tảng OpenVie. Hệ thống hỗ trợ chế độ xác thực kép (dual-mode authentication): đăng nhập mật khẩu truyền thống và đăng nhập một lần (SSO) qua Keycloak OIDC (Authorization Code flow kết hợp PKCE S256).
-## Các dịch vụ và lưu trữ dữ liệu (Persistence)
+This guide covers configuring and operating Keycloak OIDC as the identity provider for OpenVie. The system supports two login paths: traditional password login and single sign-on (SSO) through Keycloak OIDC (Authorization Code flow with PKCE S256).
 
-* keycloak: Sử dụng Keycloak phiên bản 26.3.3, tự động nhập (import) cấu hình realm từ tệp keycloak/realm/openvie-realm.json.
-* keycloak-db: Cơ sở dữ liệu PostgreSQL chuyên dụng để tách biệt các bảng dữ liệu của Keycloak khỏi cơ sở dữ liệu ứng dụng của OpenVie.
-* Cổng kết nối (endpoint) phục vụ cho môi trường phát triển (development) được cấu hình mặc định là 127.0.0.1:18080.
-* Đối với môi trường vận hành thực tế (production), cổng container tương tự sẽ được ánh xạ (bind) vào một cổng nội bộ của máy chủ (host-local). Hãy cấu hình một reverse proxy hỗ trợ mã hóa TLS (TLS-terminating reverse proxy) đứng trước Keycloak; tuyệt đối không mở trực tiếp cổng HTTP ra môi trường internet công cộng.
+## Services and storage
 
-Quá trình nhập realm có tính chất lũy đẳng (idempotent), nghĩa là Keycloak chỉ nhập cấu hình realm khi realm đó chưa tồn tại trong hệ thống. Việc chỉnh sửa tệp JSON sẽ không ghi đè lên realm hiện có. Trong môi trường phát triển, hãy sử dụng một volume cơ sở dữ liệu dùng một lần (disposable volume) nếu bạn muốn kiểm thử quá trình nhập mới hoàn toàn; việc xóa volume sẽ xóa sạch dữ liệu Keycloak đã lưu.
-## Khởi động trong môi trường phát triển (Development)
+* **keycloak:** Keycloak 26.3.3, automatically imports the realm configuration from `keycloak/realm/openvie-realm.json`.
+* **keycloak-db:** a dedicated PostgreSQL database for Keycloak, keeping Keycloak tables separate from the OpenVie application database.
+* The development environment uses `127.0.0.1:18080`.
+* In production, the container port also listens only on the host loopback. Put a TLS-terminating reverse proxy in front of Keycloak; never expose the HTTP port directly to the Internet.
 
-   1. Tạo tệp cấu hình môi trường local (không ghi đè nếu tệp đã tồn tại):
-   
+Realm import is idempotent: Keycloak imports only when the realm does not exist. Editing the JSON file does not overwrite an existing realm. To try a fresh import in development, use a disposable database volume; deleting the volume also deletes all Keycloak data.
+
+## Starting the development environment
+
+1. Create the local configuration file (without overwriting an existing one):
+
+   ```bash
    test -f .env || cp .env.example .env
-   
-   2. Thay đổi giá trị KEYCLOAK_ADMIN_PASSWORD và KEYCLOAK_DB_PASSWORD trong tệp .env nếu máy chủ được chia sẻ với người khác. Các giá trị mặc định này chỉ dành riêng cho môi trường phát triển.
-   3. Chỉ khởi động các dịch vụ của nhà cung cấp danh tính (identity-provider):
-   
+   ```
+
+2. Change `KEYCLOAK_ADMIN_PASSWORD` and `KEYCLOAK_DB_PASSWORD` in `.env` on a shared machine. The defaults are for development only.
+3. Start only the identity provider services:
+
+   ```bash
    docker compose up -d keycloak-db keycloak
    docker compose ps keycloak-db keycloak
    docker compose logs -f keycloak
-   
-   4. Truy cập địa chỉ http://localhost:18080. Thông tin đăng nhập vào trang quản trị (admin console) chính là các giá trị được khai báo tại KEYCLOAK_ADMIN và KEYCLOAK_ADMIN_PASSWORD.
+   ```
 
-## Cấu hình môi trường vận hành thực tế (Production)
+4. Open `http://localhost:18080`. The admin console account is `KEYCLOAK_ADMIN` / `KEYCLOAK_ADMIN_PASSWORD`.
 
-   1. Sao chép tệp .env.production.example thành .env.production và thay thế tất cả các chuỗi bí mật mẫu bằng các giá trị duy nhất. Giới hạn quyền truy cập vào tệp này (ví dụ: chmod 600).
-   2. Thiết lập KEYCLOAK_PUBLIC_URL thành URL HTTPS công khai mà reverse proxy sẽ hiển thị ra ngoài, ví dụ: https://example.com. Cấu hình proxy để chuyển tiếp các thông tin về host và scheme gốc (X-Forwarded-*) đến Keycloak.
-   3. Thêm URL thực tế của ứng dụng production vào danh sách cho phép (allowlist) của redirect URI và web-origin thuộc client frontend trong tệp JSON của realm trước khi tiến hành nhập lần đầu tiên. Không sử dụng ký tự đại diện rộng * cho redirect URI trên môi trường production.
-   4. Khởi động hệ thống production bằng lệnh:
-   
+## Production configuration
+
+1. Copy `.env.production.example` to `.env.production` and replace every sample secret with your own value. Restrict file permissions (for example, `chmod 600`).
+2. Set `KEYCLOAK_PUBLIC_URL` to the public HTTPS URL served by the reverse proxy, for example `https://example.com`. Configure the proxy to forward the original host and protocol through the `X-Forwarded-*` headers to Keycloak. To enable SSO, set `SSO_ENABLED=true`, set `SSO_ISSUER_URI=<KEYCLOAK_PUBLIC_URL>/realms/openvie`, and keep `SSO_FRONTEND_CLIENT_ID`/`SSO_ADMIN_CLIENT_ID` aligned with the client ids in the realm.
+3. Before the first import, update the redirect URIs and web origins of both frontend clients (`openvie-frontend`, `openvie-admin`) in the realm JSON file with the real production URL. Do not use an overly broad `*` wildcard for production redirect URIs.
+4. Start the production system:
+
+   ```bash
    docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
-   
-   Cổng lắng nghe HTTP của Keycloak sẽ được liên kết với 127.0.0.1:${KEYCLOAK_PORT} trên máy chủ. Hệ thống mặc định rằng việc mã hóa/giải mã TLS sẽ do reverse proxy do quản trị viên vận hành đảm nhận.
+   ```
 
-## Cấu hình cơ sở cho Realm và Client
-Realm: openvie
+The Keycloak HTTP port listens only on the host's `127.0.0.1:${KEYCLOAK_PORT}`. TLS termination is delegated to the operator's reverse proxy by default.
 
-| Client ID | Loại (Type) | Mục đích (Purpose) |
+## Basic realm and client configuration
+
+Realm: `openvie`
+
+| Client ID | Type | Purpose |
 |---|---|---|
-| openvie-frontend | Public OIDC client | Đăng nhập trên trình duyệt sử dụng luồng Authorization Code flow kết hợp PKCE S256 |
-| openvie-admin | Public OIDC client | Mặt quản trị (`/admin/*`, port 3001): Authorization Code flow kết hợp PKCE S256, tách khỏi app chính |
-| openvie-backend | Confidential OIDC client | Cấu hình cơ sở cho client dịch vụ phía máy chủ (server-side); mã bí mật (secret) của client này không được ghi cứng (hardcode) trong tệp JSON của realm |
+| `openvie-frontend` | Public OIDC client | Browser login using Authorization Code flow with PKCE S256 |
+| `openvie-admin` | Public OIDC client | Admin UI (`/admin/*`, port 3001): Authorization Code flow with PKCE S256, separate from the main application |
+| `openvie-backend` | Confidential OIDC client | Placeholder for server-to-server flows; service accounts/client-credentials are disabled in the realm export; the secret is not hard-coded in the realm JSON file |
 
-Các vai trò (roles) trong Realm được thiết lập sẵn cho việc ánh xạ danh tính sau này:
+The realm roles are created up front for later identity mapping:
 
-* ORG_OWNER
-* WORKSPACE_ADMIN
-* MEMBER
+* `ORG_OWNER`
+* `WORKSPACE_ADMIN`
+* `MEMBER`
 
-## Redirect URIs và Web Origins
-Client frontend sau khi nhập sẽ bao gồm các mẫu redirect URI cơ sở sau:
+## Redirect URIs and web origins
 
-* http://localhost:3000/* — Máy chủ phát triển Next.js tại máy local
-* http://localhost:8088/* — APISIX gateway tại máy local
-* https://example.com* — URL giữ chỗ cho môi trường production; hãy thay thế bằng URL ứng dụng thực tế trước khi nhập cấu hình lần đầu trên production
+After import, the frontend client has these redirect URI patterns:
 
-Các web origin tương ứng là http://localhost:3000, http://localhost:8088, và https://example.com. Hãy thay thế URL giữ chỗ của môi trường production trong cả hai danh sách cho phép bằng origin chính xác của production. Tệp JSON của realm là nguồn chân lý duy nhất (source of truth); việc chỉ thay đổi tệp .env sẽ không ghi đè lại các redirect URI đã được nhập trước đó.
+* `http://localhost:3000/*` — local Next.js dev server
+* `http://localhost:8088/*` — local APISIX gateway
+* `https://example.com*` — production placeholder; replace it with the real application URL before the first production import
 
-Client admin (`openvie-admin`) sau khi nhập bao gồm:
-* http://localhost:3001/* — Mặt quản trị Next.js chạy trực tiếp tại máy local
-* http://localhost:8088/admin/* — Mặt quản trị qua APISIX gateway
-* https://example.com/admin/* — URL giữ chỗ production
+The corresponding web origins are `http://localhost:3000`, `http://localhost:8088`, and `https://example.com`. Replace the production placeholder in both allowlists with the exact production origin. The realm JSON file is the single source of truth; editing only `.env` does not overwrite an imported redirect URI.
 
-> **Lưu ý realm đã nhập từ trước:** quá trình import realm có tính lũy đẳng và
-> không ghi đè realm hiện có, nên các realm dev tạo trước bản này **chưa có**
-> client `openvie-admin`. Tạo thủ công trên admin console theo đúng redirect
-> URIs trên, hoặc xóa volume `keycloak_db_data` để nhập lại từ đầu.
-URL của nhà phát hành (issuer URL) cho môi trường phát triển local là:
-http://localhost:18080/realms/openvie
-Đối với môi trường production sẽ là:
-<KEYCLOAK_PUBLIC_URL>/realms/openvie
-Tuyệt đối không đặt mã bí mật của confidential client (confidential client secret) vào các biến môi trường của frontend hoặc commit lên Git. Confidential client này được cấu hình an toàn phía server; mã bí mật được nạp qua biến môi trường `SSO_BACKEND_CLIENT_SECRET`. Luồng OIDC công khai của frontend (`openvie-frontend`, `openvie-admin`) sử dụng PKCE S256 và đổi token qua endpoint `/api/v1/auth/sso/exchange` của Spring Boot API, tự động liên kết danh tính và ánh xạ role an toàn.
-## Xác minh (Verification)
-Kiểm tra tính hợp lệ của việc chèn biến (interpolation) trong Compose và định dạng YAML:
+After import, the admin client (`openvie-admin`) contains:
 
+* `http://localhost:3001/*` — admin Next.js UI running directly on the local machine
+* `http://localhost:8088/admin/*` — admin UI through the APISIX gateway
+* `https://example.com/admin/*` — production placeholder
+
+> **Previously imported realm:** realm import is idempotent and does not overwrite an existing realm, so dev realms created before this version **do not have** the `openvie-admin` client. Create it manually in the admin console with the redirect URIs above, or delete the `keycloak_db_data` volume to import from scratch.
+
+The issuer URL for local development is `http://localhost:18080/realms/openvie`. In production it is `<KEYCLOAK_PUBLIC_URL>/realms/openvie`.
+
+Never put a confidential-client secret in frontend environment variables or commit it to Git. `openvie-backend` is a client reserved for server-to-server flows; its secret is loaded from `SSO_BACKEND_CLIENT_SECRET`, but no code currently uses it, and service accounts remain disabled in the realm export.
+
+Both public clients `openvie-frontend` and `openvie-admin` use PKCE S256. During login, the frontend sends `clientId` to `/api/v1/auth/sso/exchange`; the backend accepts only `SSO_FRONTEND_CLIENT_ID` or `SSO_ADMIN_CLIENT_ID` (default `openvie-admin`) and exchanges the code with that exact client. The API links the identity and maps roles safely.
+
+## Verification
+
+Check Compose interpolation and YAML syntax:
+
+```bash
 docker compose config --services
 docker compose -f docker-compose.prod.yml --env-file .env.production config --services
+```
 
-Sau khi khởi động các dịch vụ ở môi trường phát triển, hãy xác minh xem endpoint của realm có trả về định dạng JSON hay không:
+After starting the dev services, check that the realm endpoint returns JSON:
 
+```bash
 curl --fail http://localhost:18080/realms/openvie/.well-known/openid-configuration
+```
 
-Kết quả mong đợi: Trả về một tệp cấu hình JSON của OpenID Provider với nhà phát hành (issuer) là http://localhost:18080/realms/openvie. URL tương đương trên môi trường production phải sử dụng tên miền HTTPS công khai đã được cấu hình.
-## Hợp đồng tích hợp SSO (Frontend OIDC & Backend Exchange)
-Quy trình tích hợp OIDC giữa Frontend (`openvie-frontend`, `openvie-admin`), Spring Boot backend (`api/`) và Keycloak:
-* `POST /api/v1/auth/sso/exchange` với body `{ "code", "codeVerifier", "redirectUri" }` (Authorization Code + PKCE S256 cho client public `openvie-frontend`; backend đổi code bằng đúng client này + `code_verifier`, không dùng secret — Keycloak từ chối khi client đổi code khác client nhận code. Secret của `openvie-backend` dành cho machine-to-machine tương lai, đọc từ env phía server, không commit).
-* Thành công → `200` + `AuthResponse` chuẩn (gồm `user.orgRole`, `user.workspaceRole`, `activeWorkspaceId`) + cookie refresh như `/login`. Guard `(admin)` và menu đọc các field này nên SSO xong FE phải nạp `user` đầy đủ, không chỉ giữ token.
-* Lỗi: `404 SSO_UNKNOWN_EMAIL` (email chưa tồn tại — không tự provision), `401 SSO_UNLINKED` (đã có sub lạ/không link được), `403 SSO_ROLE_UNKNOWN` (role Keycloak lạ), `409 SSO_OTP_REQUIRED` (dành riêng tương lai khi org bật xác nhận TOTP; hiện chưa dùng).
-* Sau exchange, refresh/switch-workspace/logout gọi lại các endpoint cũ, không có endpoint SSO riêng.
+Expected result: an OpenID Provider JSON document whose issuer is `http://localhost:18080/realms/openvie`. In production, the URL must use the configured public HTTPS domain.
+
+## SSO integration contract (frontend OIDC and backend exchange)
+
+The OIDC flow between the frontend (`openvie-frontend`, `openvie-admin`), the Spring Boot backend (`api/`), and Keycloak:
+
+* `POST /api/v1/auth/sso/exchange` with `{ "code", "codeVerifier", "redirectUri", "clientId" }`. `clientId` is the public client that received the code (`openvie-frontend` or `openvie-admin`); when omitted, the backend uses `SSO_FRONTEND_CLIENT_ID`.
+* The backend accepts only the two configured client ids. During the exchange it sends `code_verifier` and uses the exact client that received the code, with no secret; Keycloak rejects an exchange that uses a client different from the one that issued the code.
+* The `openvie-backend` secret is reserved for future machine-to-machine use; read it from a server-side environment variable and never commit it.
+* Success → `200` + the standard `AuthResponse` (including `user.orgRole`, `user.workspaceRole`, and `activeWorkspaceId`) + the refresh cookie, exactly like `/login`. The `(admin)` route guard and menu read these fields, so the frontend must load the full `user` after SSO, not just keep the token.
+* Errors: `404 SSO_UNKNOWN_EMAIL` when the email has no account (the system does not auto-create accounts); `403 SSO_ROLE_UNKNOWN` when no valid realm role is present; `401` when the Keycloak code exchange or token validation fails, SSO is disabled, the account is disabled, or the session is no longer valid; `409` when the email is not verified or the `sub` is already linked to another account; `400` when `clientId` is not in the allowed client list. `SSO_OTP_REQUIRED` is not used yet — reserved for a future TOTP branch.
+* After the token exchange, refresh, workspace switching, and logout still use the existing endpoints; there is no separate SSO endpoint.

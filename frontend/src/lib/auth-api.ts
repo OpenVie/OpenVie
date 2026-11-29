@@ -81,6 +81,33 @@ async function parseJsonSafe(res: Response): Promise<unknown> {
   }
 }
 
+function readCookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const prefix = `${name}=`;
+  for (const part of document.cookie.split(";")) {
+    const value = part.trim();
+    if (value.startsWith(prefix)) return decodeURIComponent(value.slice(prefix.length));
+  }
+  return null;
+}
+
+/**
+ * CSRF headers for the cookie-authenticated refresh/logout calls. The token
+ * endpoint returns the same value as the readable XSRF-TOKEN cookie, so
+ * cross-origin API deployments still work when the cookie is on another host.
+ */
+export async function csrfHeaders(): Promise<Record<string, string>> {
+  let token = readCookie("XSRF-TOKEN");
+  if (!token) {
+    const res = await fetch(`${getApiBase()}/auth/csrf`, { credentials: "include" });
+    const body = (await parseJsonSafe(res)) as { token?: unknown } | null;
+    if (typeof body?.token === "string") token = body.token;
+    token ??= readCookie("XSRF-TOKEN");
+  }
+  if (!token) throw new Error("CSRF token unavailable");
+  return { "X-XSRF-TOKEN": token };
+}
+
 let refreshInFlight: Promise<AuthResponse> | null = null;
 
 export async function refreshApi(): Promise<AuthResponse> {
@@ -89,7 +116,7 @@ export async function refreshApi(): Promise<AuthResponse> {
   refreshInFlight = (async () => {
     const res = await fetch(`${getApiBase()}/auth/refresh`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
       credentials: "include",
     });
     const body = await parseJsonSafe(res);
@@ -128,6 +155,7 @@ export async function ssoExchangeApi(payload: {
   code: string;
   codeVerifier: string;
   redirectUri: string;
+  clientId: string;
 }): Promise<AuthResponse> {
   const res = await fetch(`${getApiBase()}/auth/sso/exchange`, {
     method: "POST",
@@ -143,6 +171,7 @@ export async function ssoExchangeApi(payload: {
 export async function logoutApi(): Promise<void> {
   const res = await fetch(`${getApiBase()}/auth/logout`, {
     method: "POST",
+    headers: await csrfHeaders(),
     credentials: "include",
   });
   if (!res.ok && res.status !== 204) {

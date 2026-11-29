@@ -4,7 +4,7 @@
     "author": "LinkedNodeDigital",
     "license": "Apache-2.0",
     "source": "bundled",
-    "sha256": "cf6296680914a541a431d35d18b4424821d51fc4bc838e81dc91f55ce2341ac7",
+    "sha256": "cc490a2ea44de15e4bc09c1fb29871aa99d294a909224b04d051f3de6cb1990b",
     "generator": "human",
     "model": null,
     "changes": []
@@ -40,7 +40,29 @@
         "thương vụ",
         "crm"
       ],
-      "description": "Quản lý thông tin khách hàng tiềm năng và quy trình bán hàng"
+      "description": "Quản lý thông tin khách hàng tiềm năng và quy trình bán hàng",
+      "actions": {
+        "query": [
+          "khách hàng nào đang chờ xử lý",
+          "trạng thái lead của {name}"
+        ],
+        "detail": [
+          "CRM có những trường gì"
+        ],
+        "create": [
+          "tạo lead mới",
+          "thêm khách hàng tiềm năng"
+        ],
+        "update": [
+          "cập nhật trạng thái lead của {name}"
+        ],
+        "archive": [
+          "xóa lead của {name}"
+        ],
+        "submit": [
+          "gửi duyệt lead của {name}"
+        ]
+      }
     },
     "entities": [
       {

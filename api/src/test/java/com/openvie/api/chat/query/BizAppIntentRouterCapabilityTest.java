@@ -47,6 +47,11 @@ import static org.mockito.Mockito.when;
  */
 class BizAppIntentRouterCapabilityTest {
 
+    private static final String CREATE_JSON = """
+            {"intent":"APP_RECORD_CREATE","appKind":"crm","entity":"leads",
+             "fields":{"name":"An"},"confidence":0.92,"reply":"","reason":"create"}
+            """;
+
     private static final String UPDATE_JSON = """
             {"intent":"APP_RECORD_UPDATE","appKind":"crm","entity":"leads",
              "fields":{"name":"An"},"confidence":0.92,"reply":"","reason":"update"}
@@ -79,6 +84,8 @@ class BizAppIntentRouterCapabilityTest {
     void aRoleWithoutTheCapabilityGetsADenialInsteadOfACard() {
         when(bizAppRuntimeApi.listActionCapabilities(tenantId, "MEMBER")).thenReturn(Map.of(
                 "crm", new ActionCapabilities(false, true, false, false, false, false)));
+        when(aiInferenceApi.completeJson(any())).thenReturn(
+                new StructuredJsonResponse(CREATE_JSON, "vylinh", 80, 20));
 
         var result = router.route(tenantId, orgId, actorId, "MEMBER",
                 "tạo lead mới trong crm", "vi-VN", sessionId);
@@ -94,6 +101,8 @@ class BizAppIntentRouterCapabilityTest {
         when(bizAppRuntimeApi.listActionCapabilities(tenantId, "MEMBER")).thenReturn(Map.of(
                 "crm", new ActionCapabilities(false, false, false, false, false, false)));
         when(bizAppRuntimeApi.listMarketplaceSummary(tenantId)).thenReturn(List.of(crmTemplate(), booking()));
+        when(aiInferenceApi.completeJson(any())).thenReturn(
+                new StructuredJsonResponse(CREATE_JSON, "vylinh", 80, 20));
 
         var result = router.route(tenantId, orgId, actorId, "MEMBER",
                 "tạo lead mới trong crm", "vi-VN", sessionId);

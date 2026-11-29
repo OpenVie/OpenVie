@@ -116,13 +116,30 @@ public final class BizAppManifest {
         }
     }
 
+    /**
+     * Conversational metadata: the trigger phrases that name the app, a human
+     * description, and per-action example utterances ({@code query}, {@code
+     * detail}, {@code create}, {@code update}, {@code archive}, {@code submit}).
+     * The action examples are the manifest-level source of truth the intent
+     * model and the deterministic fallback matcher read; no action wording
+     * lives in code. Examples may carry {@code {placeholder}} tokens.
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Conversational(
             List<String> triggers,
-            String description
+            String description,
+            Map<String, List<String>> actions
     ) {
         public Conversational {
             triggers = triggers == null ? List.of() : List.copyOf(triggers);
+            actions = actions == null ? Map.of() : actions.entrySet().stream()
+                    .collect(java.util.stream.Collectors.toUnmodifiableMap(
+                            Map.Entry::getKey,
+                            entry -> entry.getValue() == null ? List.of() : List.copyOf(entry.getValue())));
+        }
+
+        public Conversational(List<String> triggers, String description) {
+            this(triggers, description, Map.of());
         }
     }
 

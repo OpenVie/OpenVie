@@ -159,11 +159,11 @@ class BizAppRecordServiceTest {
     @Test
     void onDecideInvokesTheNotifyHookAndKeepsTheDecision() {
         BizAppRecord record = pendingRecord("proc-1");
-        when(storageRouter.findAny(recordId, KIND)).thenReturn(Optional.of(record));
+        when(storageRouter.findAny(tenantId, recordId, KIND)).thenReturn(Optional.of(record));
         when(notifyExecutor.execute(any(BlockSpec.class), any(BlockContext.class)))
                 .thenReturn(new BlockResult("notify -> 1 email(s)"));
 
-        service.applyEngineDecision(recordId, KIND,
+        service.applyEngineDecision(tenantId, recordId, KIND,
                 Map.of("processId", "proc-1", "decision", "APPROVE", "decidedBy", adminId.toString()),
                 Map.of("recordId", recordId.toString()));
 
@@ -176,11 +176,11 @@ class BizAppRecordServiceTest {
     @Test
     void onDecideHookFailureNeverEscapes() {
         BizAppRecord record = pendingRecord("proc-1");
-        when(storageRouter.findAny(recordId, KIND)).thenReturn(Optional.of(record));
+        when(storageRouter.findAny(tenantId, recordId, KIND)).thenReturn(Optional.of(record));
         when(notifyExecutor.execute(any(BlockSpec.class), any(BlockContext.class)))
                 .thenThrow(new IllegalStateException("smtp down"));
 
-        service.applyEngineDecision(recordId, KIND,
+        service.applyEngineDecision(tenantId, recordId, KIND,
                 Map.of("processId", "proc-1", "decision", "APPROVE", "decidedBy", adminId.toString()),
                 Map.of());
 
@@ -190,22 +190,25 @@ class BizAppRecordServiceTest {
     }
 
     @Test
-    void createPublishesOnlyTheDeclaredWebhookEvent() {
+    void createAlwaysPublishesTheLifecycleEventAndOnlyTheDeclaredWebhook() {
         webhookManifest(List.of("record.created"));
 
         service.create(tenantId, memberId, "MEMBER", KIND, ENTITY, Map.of("reason", "new request"));
 
         verify(runtime).lifecycle(eq(orgId), eq(tenantId), eq("bizapp.leave.record.created"), any(), any());
         verify(runtime, never()).lifecycle(eq(orgId), eq(tenantId), eq("bizapp.leave.record.updated"), any(), any());
+        verify(runtime).webhook(eq(orgId), eq(tenantId), eq("bizapp.leave.record.created"), any(), any());
     }
 
     @Test
-    void createSkipsAWebhookEventThatWasNotSelected() {
+    void createStillPublishesTheLifecycleEventWhenNoWebhookIsSelected() {
         webhookManifest(List.of("record.updated"));
 
         service.create(tenantId, memberId, "MEMBER", KIND, ENTITY, Map.of("reason", "new request"));
 
-        verify(runtime, never()).lifecycle(eq(orgId), eq(tenantId), eq("bizapp.leave.record.created"), any(), any());
+        // Projection/CDC must see every write; only webhook delivery is opt-in.
+        verify(runtime).lifecycle(eq(orgId), eq(tenantId), eq("bizapp.leave.record.created"), any(), any());
+        verify(runtime, never()).webhook(eq(orgId), eq(tenantId), eq("bizapp.leave.record.created"), any(), any());
     }
 
     @Test
@@ -218,32 +221,35 @@ class BizAppRecordServiceTest {
         service.archive(tenantId, adminId, "WORKSPACE_ADMIN", KIND, ENTITY, recordId);
 
         verify(runtime).lifecycle(eq(orgId), eq(tenantId), eq("bizapp.leave.record.archived"), any(), any());
+        verify(runtime).webhook(eq(orgId), eq(tenantId), eq("bizapp.leave.record.archived"), any(), any());
     }
 
     @Test
     void decisionWebhookIsSkippedWhenNotSelected() {
         BizAppRecord record = pendingRecord("proc-1");
-        when(storageRouter.findAny(recordId, KIND)).thenReturn(Optional.of(record));
+        when(storageRouter.findAny(tenantId, recordId, KIND)).thenReturn(Optional.of(record));
         webhookManifest(List.of("record.created"));
 
-        service.applyEngineDecision(recordId, KIND,
+        service.applyEngineDecision(tenantId, recordId, KIND,
                 Map.of("processId", "proc-1", "decision", "APPROVE", "decidedBy", adminId.toString()),
                 Map.of());
 
-        verify(runtime, never()).lifecycle(eq(orgId), eq(tenantId), eq("bizapp.leave.record.decided"), any(), any());
+        verify(runtime).lifecycle(eq(orgId), eq(tenantId), eq("bizapp.leave.record.decided"), any(), any());
+        verify(runtime, never()).webhook(eq(orgId), eq(tenantId), eq("bizapp.leave.record.decided"), any(), any());
     }
 
     @Test
     void decisionWebhookIsPublishedWhenSelected() {
         BizAppRecord record = pendingRecord("proc-1");
-        when(storageRouter.findAny(recordId, KIND)).thenReturn(Optional.of(record));
+        when(storageRouter.findAny(tenantId, recordId, KIND)).thenReturn(Optional.of(record));
         webhookManifest(List.of("record.decided"));
 
-        service.applyEngineDecision(recordId, KIND,
+        service.applyEngineDecision(tenantId, recordId, KIND,
                 Map.of("processId", "proc-1", "decision", "APPROVE", "decidedBy", adminId.toString()),
                 Map.of());
 
         verify(runtime).lifecycle(eq(orgId), eq(tenantId), eq("bizapp.leave.record.decided"), any(), any());
+        verify(runtime).webhook(eq(orgId), eq(tenantId), eq("bizapp.leave.record.decided"), any(), any());
     }
 
     @Test
@@ -268,6 +274,48 @@ class BizAppRecordServiceTest {
         assertThrows(com.openvie.api.common.exception.custom.BadRequestException.class,
                 () -> service.submit(tenantId, memberId, "MEMBER", KIND, ENTITY, recordId));
         verify(approvalExecutor, never()).execute(any(BlockSpec.class), any(BlockContext.class));
+    }
+
+    @Test
+    void archiveRejectsAPendingRecord() {
+        BizAppRecord record = pendingRecord("proc-1");
+        when(store.findById(tenantId, KIND, recordId)).thenReturn(Optional.of(record));
+
+        assertThrows(ConflictException.class,
+                () -> service.archive(tenantId, adminId, "WORKSPACE_ADMIN", KIND, ENTITY, recordId));
+        assertEquals("ACTIVE", record.getStatus());
+    }
+
+    @Test
+    void restoreArchivedRecordReactivatesAndPublishesTheEvent() {
+        BizAppRecord record = pendingRecord(null);
+        record.setStatus("ARCHIVED");
+        record.setArchivedAt(java.time.LocalDateTime.now());
+        record.setArchivedBy(adminId);
+        record.setRuntime(Map.of());
+        when(store.findById(tenantId, KIND, recordId)).thenReturn(Optional.of(record));
+
+        RecordView view = service.restore(tenantId, adminId, "WORKSPACE_ADMIN", KIND, ENTITY, recordId);
+
+        assertEquals("ACTIVE", view.status());
+        assertEquals(null, view.archivedAt());
+        verify(store).save(record);
+        verify(runtime).audit(eq(tenantId), eq(adminId), eq(LogAction.BIZAPP_RECORD_RESTORED),
+                eq("bizapp_record"), eq(recordId), any());
+        verify(runtime).lifecycle(eq(orgId), eq(tenantId), eq("bizapp.leave.record.restored"), any(), any());
+    }
+
+    @Test
+    void updateRejectsArchivedRecords() {
+        BizAppRecord record = pendingRecord(null);
+        record.setStatus("ARCHIVED");
+        record.setRuntime(Map.of());
+        when(store.findById(tenantId, KIND, recordId)).thenReturn(Optional.of(record));
+
+        assertThrows(com.openvie.api.common.exception.custom.BadRequestException.class,
+                () -> service.update(tenantId, memberId, "MEMBER", KIND, ENTITY, recordId,
+                        Map.of("reason", "edited")));
+        verify(store, never()).save(record);
     }
 
     @Test

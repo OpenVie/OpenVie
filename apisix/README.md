@@ -1,6 +1,6 @@
 # Apache APISIX Gateway — OpenVie Core
 
-Apache APISIX acts as the edge gateway (Cổng API) for the OpenVie headless digital platform, fulfilling Tier 1 (API Gateway) requirements in the DX-OS architecture.
+Apache APISIX acts as the edge gateway (API Gateway) for the OpenVie headless digital platform, fulfilling Tier 1 (API Gateway) requirements in the DX-OS architecture.
 
 ## Architecture and Operating Mode
 

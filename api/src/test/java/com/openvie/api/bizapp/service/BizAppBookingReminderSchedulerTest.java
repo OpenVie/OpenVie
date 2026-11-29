@@ -50,6 +50,7 @@ class BizAppBookingReminderSchedulerTest {
         recordRepository = mock(BizAppRecordRepository.class);
         notificationRuntimeApi = mock(NotificationRuntimeApi.class);
         tenantIdentityApi = mock(TenantIdentityApi.class);
+        when(tenantIdentityApi.isWorkspaceActive(any())).thenReturn(true);
         properties = mock(BizAppProperties.class);
         when(properties.enabled()).thenReturn(true);
 

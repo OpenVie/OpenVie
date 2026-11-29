@@ -168,18 +168,13 @@ public class BizAppSlotAgent {
                     // drop non-numeric values for number fields
                 }
             } else if ("boolean".equalsIgnoreCase(f.type())) {
-                if (str.matches("(?i)true|yes|co|c\\u00f3|d\\u1eabng|1")) {
+                if (str.matches("(?i)true|1")) {
                     normalized.put(f.name(), Boolean.TRUE);
-                } else if (str.matches("(?i)false|no|khong|0")) {
+                } else if (str.matches("(?i)false|0")) {
                     normalized.put(f.name(), Boolean.FALSE);
                 }
             } else {
-                String text = isPersonName(f)
-                        ? com.openvie.api.chat.query.BizAppIntentRouter.stripHonorific(str)
-                        : str;
-                if (!text.isEmpty()) {
-                    normalized.put(f.name(), text);
-                }
+                normalized.put(f.name(), str);
             }
         }
         return normalized;
@@ -190,11 +185,6 @@ public class BizAppSlotAgent {
             if (e.getKey().equalsIgnoreCase(fieldName)) return e.getValue();
         }
         return null;
-    }
-
-    /** Same name-field convention the router's deterministic extractor already uses. */
-    private static boolean isPersonName(FieldDetail f) {
-        return "name".equalsIgnoreCase(f.name()) || "customerName".equalsIgnoreCase(f.name());
     }
 
     private String resolveDateValue(String raw) {
@@ -220,9 +210,8 @@ public class BizAppSlotAgent {
         try {
             return LocalDate.parse(str).toString();
         } catch (DateTimeParseException ignored) {
-            // fall through to natural-language resolution
+            return null;
         }
-        return com.openvie.api.chat.query.BizAppIntentRouter.resolveDateString(str);
     }
 
     // ------------------------------------------------------------------

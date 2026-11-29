@@ -158,7 +158,8 @@ public interface BizAppRuntimeApi {
             String status,
             List<EntityDetail> entityDetails,
             List<String> triggers,
-            String nameVi
+            String nameVi,
+            Map<String, List<String>> actions
     ) {
         public InstalledAppSummary {
             entities = entities == null ? List.of() : List.copyOf(entities);
@@ -166,6 +167,24 @@ public interface BizAppRuntimeApi {
             entityDetails = entityDetails == null ? List.of() : List.copyOf(entityDetails);
             triggers = triggers == null ? List.of() : List.copyOf(triggers);
             nameVi = nameVi == null || nameVi.isBlank() ? name : nameVi;
+            actions = actions == null ? Map.of() : Map.copyOf(actions);
+        }
+
+        public InstalledAppSummary(
+                UUID id,
+                String kind,
+                String name,
+                int version,
+                String description,
+                List<String> entities,
+                List<String> views,
+                String status,
+                List<EntityDetail> entityDetails,
+                List<String> triggers,
+                String nameVi
+        ) {
+            this(id, kind, name, version, description, entities, views, status, entityDetails, triggers,
+                    nameVi, Map.of());
         }
 
         public InstalledAppSummary(
@@ -220,13 +239,30 @@ public interface BizAppRuntimeApi {
             List<String> views,
             String templateRef,
             List<EntityDetail> entityDetails,
-            List<String> triggers
+            List<String> triggers,
+            Map<String, List<String>> actions
     ) {
         public MarketplaceTemplateSummary {
             entities = entities == null ? List.of() : List.copyOf(entities);
             views = views == null ? List.of() : List.copyOf(views);
             entityDetails = entityDetails == null ? List.of() : List.copyOf(entityDetails);
             triggers = triggers == null ? List.of() : List.copyOf(triggers);
+            actions = actions == null ? Map.of() : Map.copyOf(actions);
+        }
+
+        public MarketplaceTemplateSummary(
+                String kind,
+                String name,
+                int version,
+                String description,
+                List<String> entities,
+                List<String> views,
+                String templateRef,
+                List<EntityDetail> entityDetails,
+                List<String> triggers
+        ) {
+            this(kind, name, version, description, entities, views, templateRef, entityDetails, triggers,
+                    Map.of());
         }
 
         public MarketplaceTemplateSummary(

@@ -2,85 +2,10 @@
 
 [Project overview](../README.md) · [Architecture](ARCHITECTURE.md) · [Local development](DEVELOPMENT.md)
 
-> **Ngôn ngữ / Language:** [Tiếng Việt](#ranh-giới-nguồn-mở-và-phân-phối--tiếng-việt) · [English](#openvie-source-and-distribution-boundary-1)
-
----
-
-## Ranh giới nguồn mở và phân phối — tiếng Việt
-
-[Project overview](../README.md) · [Kiến trúc](ARCHITECTURE.md) · [Phát triển cục bộ](DEVELOPMENT.md)
-
-**Trạng thái xuất bản:** bản cắt commit đầu (đóng băng hợp đồng, loại bỏ ngoài phạm vi, baseline
-cài đặt mới, và các cổng end-to-end, bảo mật, alignment, an toàn xuất bản) đã hoàn tất và được
-ghi nhận trong lịch sử commit ban đầu. Ranh giới dưới đây mô tả việc cấp phép và phân chia repo
-dự kiến.
-
-## Ranh giới repo
-
-Thư mục này là **repo ứng dụng nguồn mở**. Mã nguồn ứng dụng được cấp phép
-[Apache License 2.0](../LICENSE), ghi nhận trong [NOTICE](../NOTICE). Ai cũng có thể tự triển
-khai, fork hay cung cấp hosting theo giấy phép đó; không có gì trong repo này phụ thuộc vào một
-service, subscription hay thỏa thuận riêng. Repo không cấp bất kỳ dịch vụ lưu trữ hay SLA nào,
-và không chứa mã enterprise độc quyền riêng.
-
-Giấy phép Apache không cấp quyền sử dụng tên hay logo OpenVie như một trademark ngoài ghi nhận
-nguồn gốc thông thường. Dependency, container image, dịch vụ lưu trữ, model weights và dataset
-giữ giấy phép riêng của chúng. Model ID trong cấu hình không bundle hay cấp phép weights.
-
-## Ranh giới self-hosting
-
-Bắt đầu từ [phát triển cục bộ](DEVELOPMENT.md) cho stack phi production. Spring Boot sở hữu
-định danh tổ chức/workspace có tính chính thống, phân quyền, chat và trạng thái PostgreSQL.
-FastAPI sở hữu truy hồi và chỉ mục phái sinh; RabbitMQ, SeaweedFS, Qdrant, Kuzu, Redis và dịch
-vụ model cấu hình sẵn cung cấp các dependency runtime còn lại. [Triển khai](DEPLOYMENT.md) mô
-tả cài đặt self-host một host; đó là hướng dẫn cho người vận hành, không phải chứng nhận gì cả.
-Quy trình triển khai riêng của người vận hành cố ý **không** nằm trong repo này;
-`.github/workflows/ci.yml` chỉ chạy kiểm tra. Tự cấu hình secret manager, phê duyệt triển khai,
-backup, phục hồi, tên miền và thỏa thuận provider.
-
-Cấu hình ví dụ đi kèm dùng Ollama cục bộ cho sinh văn bản và embedding. Trỏ model adapter tới
-endpoint tương thích OpenAI bên ngoài là lựa chọn của người vận hành, và các đoạn trích nội dung
-tenant khi đó sẽ vượt ranh giới provider đó. Với workload được quy định chặt, xem xét residency,
-retention, procurement, threat model và cơ sở pháp lý. Repo không kèm ngữ liệu luật Việt Nam,
-model chính sách Dream-RSI đã huấn luyện, hay checkpoint fine-tuned đã đánh giá.
-
-## File vendored và phái sinh
-
-| Đường dẫn file | Nguồn gốc | Giấy phép | Ghi chú thay đổi |
-| --- | --- | --- | --- |
-| `frontend/public/pdf.worker.min.mjs` | Mozilla PDF.js v4.x | Apache-2.0 | Giữ nguyên header của Mozilla Foundation; phục vụ render tài liệu PDF trực tiếp trên trình duyệt. |
-
-## Cổng xuất bản
-
-Bản xuất nguồn cục bộ này không có lịch sử Git riêng tư hay remote. Trước khi xuất bản, người
-giữ quyền và người phụ trách bảo mật phải:
-
-1. Duyệt quyền phân phối cho từng thành phần, đóng góp, bản dịch, logo, artifact sinh ra, tài
-   sản vendored, model và dataset; giữ nguyên third-party notices.
-2. Review toàn bộ cây xuất bản và mọi tài liệu, fixture, ảnh, ví dụ cấu hình, file sinh ra để
-   tìm thông tin khách hàng, credential, địa chỉ nội bộ, thỏa thuận riêng tư. Xoay bất kỳ secret
-   nào bị lộ; không bao giờ sao chép lịch sử repo riêng tư, Actions secrets, hay file `.env`
-   production.
-3. Cấu hình kênh báo cáo lỗ hổng riêng tư có giám sát, chính sách maintainer/review, và quyền sở
-   hữu repo; xem [SECURITY.md](../SECURITY.md).
-4. Kiểm chứng từ bản clone mới: sample stack cài được, hấp thụ được một tài liệu có quyền, thực
-   thi phân tách tenant, hiển thị trích dẫn, và từ chối trả lời khi thiếu bằng chứng. Cấu hình
-   phát triển có các giá trị mặc định đã biết và không bao giờ dùng cho production. Kiểm chứng
-   exposure production, egress provider, và backup riêng.
-
-Chưa có GitHub repository nào được xuất bản bởi các thay đổi file này; checklist này không khẳng
-định các review pháp lý, bảo mật hay vận hành đã thông qua.
-
----
-
-# OpenVie source and distribution boundary
-
-[Project overview](../README.md) · [Architecture](ARCHITECTURE.md) · [Local development](DEVELOPMENT.md)
-
-**Publication status:** the first-commit cut (contract freeze, out-of-scope removal,
-fresh-install baseline, and the end-to-end, security, alignment, and publication-safety gates)
-is complete and recorded in the initial commit history. The boundary below describes the
-intended licensing and repository split.
+**Release status:** OpenVie source is publicly released at
+[github.com/OpenVie/OpenVie](https://github.com/OpenVie/OpenVie) under Apache-2.0. This document
+describes the repository's licensing and distribution boundary; security reporting and
+contribution guidance live in [SECURITY.md](../SECURITY.md) and [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Repository boundary
 
@@ -110,32 +35,17 @@ approvals, backups, recovery, domain, and provider agreements.
 The delivered example configuration uses local Ollama generation and embedding. Pointing the
 model adapter at an external OpenAI-compatible endpoint is an operator choice, and tenant
 excerpts would then cross that provider boundary. For regulated workloads review residency,
-retention, procurement, threat models, and legal basis. No Vietnamese-law corpus, trained
-Dream-RSI policy model, or evaluated fine-tuned checkpoint is bundled.
+retention, procurement, threat models, and legal basis.
 
-## Vendored and derived files
+## Generated build artifacts
 
 | File path | Upstream origin | License | Modification note |
 | --- | --- | --- | --- |
-| `frontend/public/pdf.worker.min.mjs` | Mozilla PDF.js v4.x | Apache-2.0 | Original banner preserved; vendored for client-side PDF document rendering. |
+| `frontend/public/pdf.worker.min.mjs` | `pdfjs-dist` 6.4.299 (Mozilla PDF.js) | Apache-2.0 | Generated at build time by `frontend/scripts/prepare-pdf-worker.mjs`; not committed and ignored by `frontend/.gitignore`. |
 
-## Publication gate
+## Security reports and contributions
 
-This local source export has no private Git history or remote. Before publishing it, a rights
-holder and security owner must:
-
-1. Approve distribution rights for each authored component, contribution, translation, logo,
-   generated artifact, vendored asset, model, and dataset; preserve third-party notices.
-2. Review the entire exported tree and all documentation, fixtures, images, config examples,
-   and generated files for customer information, credentials, internal addresses, and private
-   agreements. Rotate any exposed secret; never copy the private repository's history, Actions
-   secrets, or production `.env` files.
-3. Configure a monitored private vulnerability-reporting channel, maintainers/review policy,
-   and repository ownership; see [SECURITY.md](../SECURITY.md).
-4. Verify from a fresh clone that the sample stack installs, ingests an authorized document,
-   enforces tenant isolation, shows citations, and abstains without evidence. The development
-   configuration has known defaults and must never be applied to production. Validate production
-   exposure, provider egress, and backups separately.
-
-No GitHub repository has been published by these file changes; this checklist does not assert
-that legal, security, or operational reviews have passed.
+Report vulnerabilities through the **Report a vulnerability** button on the repository's Security
+tab (private report); do not open a public issue. See [SECURITY.md](../SECURITY.md) for what to
+include. Patch workflow, license headers, image pins, and the dependency policy live in
+[CONTRIBUTING.md](../CONTRIBUTING.md).

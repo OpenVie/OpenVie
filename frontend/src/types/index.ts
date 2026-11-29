@@ -63,13 +63,13 @@ export interface WorkspaceTasks {
 
 export interface WorkflowProcess {
   processInstanceId: string;
-  documentId: string;
-  documentFileName: string;
+  documentId: string | null;
+  documentFileName: string | null;
   sensitive: boolean;
   approvalLevel: number;
   policyVersion: string | null;
   publishTarget: PublishTarget | null;
-  documentStatus: string;
+  documentStatus: string | null;
   escalated: boolean;
   startedAt: string;
   endedAt: string | null;
@@ -77,6 +77,8 @@ export interface WorkflowProcess {
   summary?: string | null;
   appKind?: string | null;
   entity?: string | null;
+  recordId?: string | null;
+  recordFields?: Record<string, string> | null;
 }
 
 export interface StartProcessResponse {
@@ -281,6 +283,10 @@ export interface WorkspaceView {
   isDefault: boolean;
   memberCount: number;
   createdAt: string;
+  archivedAt?: string | null;
+  archivedBy?: string | null;
+  legalHold?: boolean;
+  purgeEligibleAt?: string | null;
 }
 
 export interface WorkspaceMemberView {
@@ -436,6 +442,8 @@ export interface BizAppBlock {
   params?: Record<string, unknown>;
 }
 
+export type BizAppActionKey = "query" | "detail" | "create" | "update" | "archive" | "submit";
+
 export interface BizAppManifest {
   schema: "bizapp.v1";
   kind: string;
@@ -449,6 +457,7 @@ export interface BizAppManifest {
   conversational?: {
     triggers?: string[];
     description?: string;
+    actions?: Partial<Record<BizAppActionKey, string[]>>;
   };
   ui?: {
     views: string[];
@@ -489,6 +498,8 @@ export interface BizAppRecordView {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+  archivedAt?: string | null;
+  archivedBy?: string | null;
 }
 
 /** Spring Data page body as serialized by the API. */
@@ -515,9 +526,15 @@ export interface BizAppInstallResult {
 }
 
 /** Stateless manifest validation result (`POST /bizapps/validate`). */
+export interface BizAppValidationIssue {
+  path: string;
+  message: string;
+}
+
 export interface BizAppValidationResult {
   ok: boolean;
   errors: string[];
+  issues?: BizAppValidationIssue[];
 }
 
 /** One draft entry — AI-generated, canvas-edited, imported or remixed. */

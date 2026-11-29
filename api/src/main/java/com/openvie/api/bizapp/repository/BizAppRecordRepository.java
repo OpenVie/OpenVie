@@ -40,6 +40,22 @@ public interface BizAppRecordRepository extends JpaRepository<BizAppRecord, UUID
             UUID tenantId, String appKind, String entity, String dedupeKey);
 
     /**
+     * Purge candidates: archived records old enough to expire. The retention
+     * service applies the workspace ACTIVE/legal-hold fence through the tenant
+     * boundary, so this query never joins a table owned by another module.
+     */
+    @org.springframework.data.jpa.repository.Query(value = """
+            SELECT r.* FROM bizapp_records r
+            WHERE r.status = 'ARCHIVED'
+              AND r.archived_at < :cutoff
+            ORDER BY r.archived_at ASC
+            LIMIT :limit
+            """, nativeQuery = true)
+    java.util.List<BizAppRecord> findPurgeCandidates(
+            @org.springframework.data.repository.query.Param("cutoff") java.time.LocalDateTime cutoff,
+            @org.springframework.data.repository.query.Param("limit") int limit);
+
+    /**
      * Serializes concurrent connector sinks writing the same dedupe identity
      * for the rest of the transaction, so the unique index is never raced into
      * an aborted statement.
@@ -49,14 +65,17 @@ public interface BizAppRecordRepository extends JpaRepository<BizAppRecord, UUID
     void lockDedupeKey(@org.springframework.data.repository.query.Param("key") String key);
 
     @org.springframework.data.jpa.repository.Query(value = """
-            SELECT * FROM bizapp_records
-            WHERE app_kind = 'booking'
-              AND entity = 'bookings'
-              AND status = 'ACTIVE'
-              AND (runtime ->> 'reminderSentAt') IS NULL
-            ORDER BY created_at ASC
+            SELECT r.* FROM bizapp_records r
+            WHERE r.app_kind = :appKind
+              AND r.entity = :entity
+              AND r.status = 'ACTIVE'
+              AND (r.runtime ->> 'reminderSentAt') IS NULL
+            ORDER BY r.created_at ASC
             LIMIT :limit
-            FOR UPDATE SKIP LOCKED
+            FOR UPDATE OF r SKIP LOCKED
             """, nativeQuery = true)
-    java.util.List<BizAppRecord> findDueBookingRemindersBatch(@org.springframework.data.repository.query.Param("limit") int limit);
+    java.util.List<BizAppRecord> findDueRemindersBatch(
+            @org.springframework.data.repository.query.Param("appKind") String appKind,
+            @org.springframework.data.repository.query.Param("entity") String entity,
+            @org.springframework.data.repository.query.Param("limit") int limit);
 }

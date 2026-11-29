@@ -4,7 +4,7 @@
     "author": "LinkedNodeDigital",
     "license": "Apache-2.0",
     "source": "bundled",
-    "sha256": "2641e85a0573cfc466b10db8703f79a600cba102ff3f4dca96e38b827ab29a03",
+    "sha256": "22fd30e6593bb0edb789d12937080a49dfa33199f9872b3b43414538136df1dc",
     "generator": "human",
     "model": null,
     "changes": []
@@ -44,7 +44,28 @@
         "schedule",
         "booking"
       ],
-      "description": "Ứng dụng đặt lịch hẹn, lên lịch gặp gỡ khách hàng"
+      "description": "Ứng dụng đặt lịch hẹn, lên lịch gặp gỡ khách hàng",
+      "actions": {
+        "query": [
+          "lịch hẹn hôm nay",
+          "ai đặt lịch ngày mai"
+        ],
+        "detail": [
+          "lịch hẹn có những trường gì"
+        ],
+        "create": [
+          "đặt lịch hẹn cho {customer_name}"
+        ],
+        "update": [
+          "đổi giờ hẹn của {customer_name}"
+        ],
+        "archive": [
+          "hủy lịch hẹn của {customer_name}"
+        ],
+        "submit": [
+          "gửi duyệt lịch hẹn"
+        ]
+      }
     },
     "entities": [
       {

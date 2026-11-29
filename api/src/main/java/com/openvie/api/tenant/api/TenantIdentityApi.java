@@ -51,6 +51,9 @@ public interface TenantIdentityApi {
     /** True once setup has created the first account. */
     boolean accountExists();
 
+    /** True when the workspace exists and is ACTIVE. */
+    boolean isWorkspaceActive(UUID workspaceId);
+
     /**
      * What the public web client may offer: the setup form while no account
      * exists, then registration only if the organization enabled it.
@@ -99,6 +102,16 @@ public interface TenantIdentityApi {
 
     /** Outcome of {@link #linkSsoIdentity}: who was linked and whether it just happened. */
     record SsoLinkResult(UUID userId, boolean newlyLinked) {}
+
+    /**
+     * Provisions the service-member identity backing a machine credential.
+     * The account has an unusable password and one workspace membership.
+     */
+    IdentitySnapshot provisionServiceAccount(
+            UUID orgId, UUID creatorId, UUID workspaceId, String workspaceRole, String displayName);
+
+    /** Suspends the service-member identity behind a revoked machine credential. */
+    void deactivateServiceAccount(UUID orgId, UUID serviceUserId, UUID actorId);
 
     record IdentitySnapshot(
             UUID userId,

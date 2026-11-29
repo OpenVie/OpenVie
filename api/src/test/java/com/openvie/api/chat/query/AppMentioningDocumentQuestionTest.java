@@ -16,6 +16,8 @@ package com.openvie.api.chat.query;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.openvie.api.ai.api.AiInferenceApi;
+import com.openvie.api.ai.api.AiInferenceApi.StructuredJsonRequest;
+import com.openvie.api.ai.api.AiInferenceApi.StructuredJsonResponse;
 import com.openvie.api.bizapp.api.BizAppRuntimeApi;
 import com.openvie.api.bizapp.api.BizAppRuntimeApi.InstalledAppSummary;
 import com.openvie.api.chat.service.BizAppSlotAgent;
@@ -26,12 +28,13 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 /**
- * Verifies RAG neutrality: Questions about procedures, guidelines, or policies
- * containing write verbs or app names must route to regular document RAG (NONE)
- * without generating action cards.
+ * Verifies RAG neutrality: a procedure/policy question is classified NONE by the
+ * model and the router passes it straight to document RAG — no action card, no
+ * second model call, no deterministic keyword gate deciding it.
  */
 class AppMentioningDocumentQuestionTest {
 
@@ -63,6 +66,11 @@ class AppMentioningDocumentQuestionTest {
 
     @Test
     void procedureAndPolicyQuestionsRouteToNoneRAG() {
+        when(aiInferenceApi.completeJson(any(StructuredJsonRequest.class))).thenReturn(
+                new StructuredJsonResponse(
+                        "{\"intent\":\"NONE\",\"confidence\":0.95,\"reply\":\"\","
+                                + "\"reason\":\"procedure/policy question\"}",
+                        "vylinh", 80, 20));
         List<String> procedureQueries = List.of(
                 "Quy trình thêm khách hàng mới vào CRM gồm những bước nào?",
                 "Hướng dẫn sửa thông tin khách hàng trong hệ thống?",
@@ -78,5 +86,6 @@ class AppMentioningDocumentQuestionTest {
             assertNull(result.actionCard(),
                     "Procedure question must not produce an action card");
         }
+        verify(aiInferenceApi, times(procedureQueries.size())).completeJson(any(StructuredJsonRequest.class));
     }
 }

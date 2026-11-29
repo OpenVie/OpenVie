@@ -22,6 +22,7 @@ import com.openvie.api.bizapp.dto.BizAppDtos.DraftView;
 import com.openvie.api.bizapp.dto.BizAppDtos.GenerateDraftRequest;
 import com.openvie.api.bizapp.dto.BizAppDtos.GenerateDraftResponse;
 import com.openvie.api.bizapp.dto.BizAppDtos.SaveDraftRequest;
+import com.openvie.api.bizapp.dto.BizAppDtos.ValidationIssue;
 import com.openvie.api.bizapp.dto.BizAppDtos.ValidationResult;
 import com.openvie.api.bizapp.model.BizAppDraft;
 import com.openvie.api.bizapp.model.BizAppInstallation;
@@ -118,22 +119,32 @@ public class BizAppDraftService {
 
     public ValidationResult validateStateless(Map<String, Object> rawManifest) {
         if (rawManifest == null) {
-            return new ValidationResult(false, List.of("Manifest cannot be null"));
+            String message = "Manifest cannot be null";
+            return new ValidationResult(false, List.of(message),
+                    List.of(new ValidationIssue("manifest", message)));
         }
         // Unknown keys are dropped by Jackson, so surface them before the typed
         // validator sees a manifest that no longer contains the author's intent.
         List<String> unknownKeys = BizAppManifestKeys.unknownKeys(rawManifest);
         if (!unknownKeys.isEmpty()) {
-            return new ValidationResult(false, unknownKeys);
+            return new ValidationResult(false, unknownKeys,
+                    unknownKeys.stream()
+                            .map(message -> new ValidationIssue("manifest", message))
+                            .toList());
         }
         try {
             var manifest = parser.parse(rawManifest);
-            validator.validate(manifest, false);
-            return new ValidationResult(true, List.of());
-        } catch (BadRequestException ex) {
-            return new ValidationResult(false, List.of(ex.getMessage()));
+            List<ValidationIssue> issues = validator.validateCollecting(manifest);
+            if (!issues.isEmpty()) {
+                return new ValidationResult(false,
+                        issues.stream().map(ValidationIssue::message).toList(),
+                        issues);
+            }
+            return new ValidationResult(true, List.of(), List.of());
         } catch (Exception ex) {
-            return new ValidationResult(false, List.of("Invalid manifest syntax: " + ex.getMessage()));
+            String message = "Invalid manifest syntax: " + ex.getMessage();
+            return new ValidationResult(false, List.of(message),
+                    List.of(new ValidationIssue("manifest", message)));
         }
     }
 
@@ -166,7 +177,23 @@ public class BizAppDraftService {
                     - "onCreate": ["blockId"] (runs when a record is created)
                     - "onUpdate": ["blockId"] (runs when updated, e.g. requesting approval on stage changes)
                     - "onDecide": ["blockId"] (runs after approval verdict, e.g. sending notification email; NEVER target approval_workitem here)
-                12. conversational: {"triggers": ["..."], "description": "..."} with 3-8 natural Vietnamese and/or English phrases a user would say to operate this app (e.g. "tạo phiếu xin mua", "đề nghị mua sắm"). Avoid generic phrases such as "quản lý" alone.
+                12. conversational: {"triggers": [...], "description": "...", "actions": {...}}. Required:
+                    - triggers: 3-8 natural Vietnamese and/or English phrases a user would say to operate this app (e.g. "tạo phiếu xin mua", "đề nghị mua sắm"). Avoid generic phrases such as "quản lý" alone.
+                    - description: one sentence describing the app.
+                    - actions: an object with 2-5 example utterances for every action the app supports. Allowed keys are exactly "query", "detail", "create", "update", "archive", "submit"; omit a key only when the app cannot perform that action. Examples are user messages, not field values: they may contain {field_name} placeholders that the runtime fills from the conversation. Never exceed 20 examples per action or 200 characters per example. Do not invent a key.
+                    Literal shape:
+                    "conversational": {
+                      "triggers": ["nghỉ phép", "đơn xin nghỉ"],
+                      "description": "Đơn xin nghỉ phép của nhân viên",
+                      "actions": {
+                        "query": ["ai đang nghỉ", "lý do nghỉ của {employee_name}"],
+                        "detail": ["đơn nghỉ phép có những trường gì"],
+                        "create": ["tạo đơn nghỉ cho {employee_name}"],
+                        "update": ["sửa đơn nghỉ của {employee_name}"],
+                        "archive": ["hủy đơn nghỉ của {employee_name}"],
+                        "submit": ["gửi duyệt đơn nghỉ của {employee_name}"]
+                      }
+                    }
                 """;
 
         String userPrompt = "Create an application manifest for: " + request.prompt();
@@ -509,10 +536,26 @@ public class BizAppDraftService {
                             .replaceAll("[^a-z0-9_]", "_").replaceAll("_+", "_").replaceAll("^_|_$", "");
                     if (eName.length() < 2) eName = "entity_" + eName;
                     entityMap.put("name", eName);
+                    // `storage` is a manifest-level key. Small models
+                    // sometimes repeat it on entities/fields; keeping it makes
+                    // the installer reject the draft as an unknown key.
+                    entityMap.remove("storage");
 
                     Object lObj = entityMap.get("label");
                     if (lObj instanceof String s) {
-                        entityMap.put("label", Map.of("vi", s, "en", s));
+                        String label = s.isBlank() ? eName : s;
+                        entityMap.put("label", Map.of("vi", label, "en", label));
+                    } else if (lObj instanceof Map<?, ?> labelMap) {
+                        // The contract requires both sides; fill the missing one
+                        // from the other, or from the entity name.
+                        String vi = labelMap.get("vi") instanceof String v && !v.isBlank() ? v : null;
+                        String en = labelMap.get("en") instanceof String e && !e.isBlank() ? e : null;
+                        String fallback = en != null ? en : (vi != null ? vi : eName);
+                        entityMap.put("label", Map.of(
+                                "vi", vi != null ? vi : fallback,
+                                "en", en != null ? en : fallback));
+                    } else {
+                        entityMap.put("label", Map.of("vi", eName, "en", eName));
                     }
 
                     // Normalize fields
@@ -524,6 +567,7 @@ public class BizAppDraftService {
                                 Map<String, Object> fieldMap = new LinkedHashMap<>((Map<String, Object>) fm);
                                 String fName = String.valueOf(fieldMap.getOrDefault("name", "field")).trim();
                                 fieldMap.put("name", fName);
+                                fieldMap.remove("storage");
                                 String fType = String.valueOf(fieldMap.getOrDefault("type", "string")).toLowerCase(java.util.Locale.ROOT);
                                 if (!Set.of("string", "number", "boolean", "enum", "date", "ref").contains(fType)) {
                                     fType = "string";

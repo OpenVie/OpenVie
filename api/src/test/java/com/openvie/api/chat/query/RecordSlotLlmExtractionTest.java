@@ -16,34 +16,43 @@ package com.openvie.api.chat.query;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.openvie.api.ai.api.AiInferenceApi;
+import com.openvie.api.ai.api.AiInferenceApi.StructuredJsonRequest;
 import com.openvie.api.ai.api.AiInferenceApi.StructuredJsonResponse;
 import com.openvie.api.bizapp.api.BizAppRuntimeApi;
 import com.openvie.api.bizapp.api.BizAppRuntimeApi.EntityDetail;
 import com.openvie.api.bizapp.api.BizAppRuntimeApi.FieldDetail;
 import com.openvie.api.bizapp.api.BizAppRuntimeApi.InstalledAppSummary;
-import com.openvie.api.chat.model.ChatMessage;
 import com.openvie.api.chat.service.BizAppSlotAgent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
- * Verifies W7.4 with the LLM slot agent enabled: a free-form message such as
- * "Nguyễn Văn A, hôm nay, lúc 21h22" fills the manifest slots the deterministic
- * extractor cannot see (leading person name, combined date+time), while the
- * reply/ card building and required-field validation stay deterministic.
+ * Slot resolution after the language rules were removed: the intent model's own
+ * {@code fields} win, then the manifest-driven slot agent, then the technical
+ * lexical parser (ISO date, email, phone). Invented free text never reaches the
+ * card because the slot agent grounds it in what the user actually typed.
  */
 class RecordSlotLlmExtractionTest {
 
+    private static final String CLASSIFIER_MARKER = "bộ phân loại ý định";
+    private static final String SLOT_MARKER = "bộ trích xuất thông tin";
+
     private BizAppRuntimeApi runtimeApi;
     private AiInferenceApi aiInferenceApi;
+    private BizAppSlotAgent slotAgent;
     private BizAppIntentRouter router;
 
     private final UUID tenantId = UUID.randomUUID();
@@ -51,18 +60,11 @@ class RecordSlotLlmExtractionTest {
     private final UUID actorId = UUID.randomUUID();
     private final UUID sessionId = UUID.randomUUID();
 
-    private ChatMessage userMessage(String content) {
-        ChatMessage msg = new ChatMessage();
-        msg.setRole("user");
-        msg.setContent(content);
-        return msg;
-    }
-
     @BeforeEach
     void setUp() {
         runtimeApi = mock(BizAppRuntimeApi.class);
         aiInferenceApi = mock(AiInferenceApi.class);
-        BizAppSlotAgent slotAgent = new BizAppSlotAgent(aiInferenceApi, new ObjectMapper());
+        slotAgent = new BizAppSlotAgent(aiInferenceApi, new ObjectMapper());
         slotAgent.setSlotMode("llm");
         router = new BizAppIntentRouter(runtimeApi, aiInferenceApi, new ObjectMapper(), slotAgent);
         router.setActionsEnabled(true);
@@ -78,61 +80,67 @@ class RecordSlotLlmExtractionTest {
                         new FieldDetail("bookingDate", "date", true, "Thời gian hẹn")
                 )
         );
-
         InstalledAppSummary booking = new InstalledAppSummary(
                 UUID.randomUUID(), "booking", "Booking", 1, "App đặt lịch",
                 List.of("bookings"), List.of(), "ACTIVE", List.of(bookings),
-                List.of("lập lịch", "đặt lịch", "hẹn lịch", "tạo lịch", "cuộc hẹn", "lịch hẹn", "booking")
+                List.of("lập lịch", "đặt lịch", "lịch hẹn", "booking"),
+                "Booking",
+                Map.of("query", List.of("lịch hẹn hôm nay"),
+                        "create", List.of("đặt lịch hẹn cho {customer_name}"))
         );
 
         when(runtimeApi.listInstalledSummary(tenantId)).thenReturn(List.of(booking));
         when(runtimeApi.listMarketplaceSummary(tenantId)).thenReturn(List.of());
     }
 
-    @Test
-    void llmSlotsFillNameAndCombineDateWithTimeFromFreeFormMessage() {
-        // Prior turn establishes the app context (conversation lookback).
-        List<ChatMessage> prior = List.of(userMessage("Bạn có thể đặt lịch cho tôi không?"));
+    /** The classifier and the slot agent each get their own canned answer. */
+    private void answers(String intentJson, String slotJson) {
+        when(aiInferenceApi.completeJson(any(StructuredJsonRequest.class))).thenAnswer(invocation -> {
+            String prompt = invocation.<StructuredJsonRequest>getArgument(0).systemPrompt();
+            if (prompt != null && prompt.contains(CLASSIFIER_MARKER)) {
+                return new StructuredJsonResponse(intentJson, "vylinh", 80, 20);
+            }
+            if (prompt != null && prompt.contains(SLOT_MARKER)) {
+                return new StructuredJsonResponse(slotJson, "vylinh", 80, 20);
+            }
+            throw new AssertionError("unexpected model prompt: " + prompt);
+        });
+    }
 
-        // Slot agent (completeJson) returns manifest-slots for the free-form message.
-        when(aiInferenceApi.completeJson(any())).thenReturn(new StructuredJsonResponse(
-                "{\"fields\":{\"customerName\":\"Nguyễn Văn A\",\"bookingDate\":\"2026-11-05T21:22\"}}",
-                "vylinh", 120, 24
-        ));
+    private static String createIntent(String fieldsJson) {
+        return "{\"intent\":\"APP_RECORD_CREATE\",\"appKind\":\"booking\",\"entity\":\"bookings\","
+                + "\"fields\":" + fieldsJson + ",\"confidence\":0.92,\"reply\":\"\",\"reason\":\"create\"}";
+    }
+
+    @Test
+    void modelFieldsBecomeTheCardSlots() {
+        answers(createIntent("{\"customerName\":\"Nguyễn Văn A\",\"bookingDate\":\"2026-11-05T21:22\"}"),
+                "{\"fields\":{}}");
 
         var result = router.route(tenantId, orgId, actorId, "ORG_OWNER",
-                "Nguyễn Văn A, hôm nay, lúc 21h22", "vi-VN", sessionId, prior);
+                "Nguyễn Văn A, lúc 21h22 ngày 2026-11-05", "vi-VN", sessionId);
 
         assertEquals(BizAppIntentRouter.Intent.APP_RECORD_CREATE, result.intent());
         assertNotNull(result.actionCard());
         assertEquals("INVALID", result.actionCard().get("status"),
-                "only name+date/time known: email & service still required");
+                "email and service are still required");
 
         @SuppressWarnings("unchecked")
         Map<String, Object> fields = (Map<String, Object>) result.actionCard().get("fields");
         assertEquals("Nguyễn Văn A", fields.get("customerName"));
-        assertEquals("2026-11-05T21:22", fields.get("bookingDate"),
-                "explicit time must survive and merge into the combined date field");
-        assertFalse(fields.containsKey("time"), "no stray raw keys in the card");
-
-        String reply = result.reply();
-        assertTrue(reply.contains("Nguyễn Văn A"));
-        assertTrue(reply.contains("Email khách"));
-        assertTrue(reply.contains("Dịch vụ"));
+        assertEquals("2026-11-05T21:22", fields.get("bookingDate"));
+        assertTrue(result.reply().contains("Email khách"), result.reply());
+        assertTrue(result.reply().contains("Dịch vụ"), result.reply());
     }
 
     @Test
-    void completeSlotsProduceProposedCardWithoutAdditionalPrompt() {
-        List<ChatMessage> prior = List.of(userMessage("Bạn có thể đặt lịch cho tôi không?"));
-
-        when(aiInferenceApi.completeJson(any())).thenReturn(new StructuredJsonResponse(
+    void slotAgentFillsTheSlotsTheModelOmitted() {
+        answers(createIntent("{}"),
                 "{\"fields\":{\"customerName\":\"Nguyễn Văn A\",\"customerEmail\":\"an@example.com\","
-                + "\"service\":\"meeting-room\",\"bookingDate\":\"2026-11-05T21:22\"}}",
-                "vylinh", 120, 40
-        ));
+                        + "\"service\":\"meeting-room\",\"bookingDate\":\"2026-11-05T21:22\"}}");
 
         var result = router.route(tenantId, orgId, actorId, "ORG_OWNER",
-                "Nguyễn Văn A, phòng họp, an@example.com, hôm nay 21h22", "vi-VN", sessionId, prior);
+                "Nguyễn Văn A, an@example.com, phòng họp, 2026-11-05 21h22", "vi-VN", sessionId);
 
         assertEquals("PROPOSED", result.actionCard().get("status"));
         assertNotNull(result.actionCard().get("payloadHash"));
@@ -141,48 +149,51 @@ class RecordSlotLlmExtractionTest {
         Map<String, Object> fields = (Map<String, Object>) result.actionCard().get("fields");
         assertEquals("meeting-room", fields.get("service"));
         assertEquals("an@example.com", fields.get("customerEmail"));
+        assertEquals("2026-11-05T21:22", fields.get("bookingDate"));
     }
 
     @Test
-    void hallucinatedNameAndEmailNeverReachTheActionCard() {
-        List<ChatMessage> prior = List.of(userMessage("Bạn có thể đặt lịch cho tôi không?"));
-
-        // The user names "Nguyễn Văn B" and gives no email; the model answers with invented values.
-        when(aiInferenceApi.completeJson(any())).thenReturn(new StructuredJsonResponse(
-                "{\"fields\":{\"customerName\":\"Nguyễn Văn A\",\"customerEmail\":\"a@example.com\","
-                + "\"service\":\"consultation\",\"bookingDate\":\"2026-11-05\"}}",
-                "vylinh", 120, 40
-        ));
+    void inventedFreeTextNeverReachesTheCard() {
+        answers(createIntent("{}"),
+                "{\"fields\":{\"customerName\":\"Nguyễn Văn A\",\"customerEmail\":\"a@example.com\"}}");
 
         var result = router.route(tenantId, orgId, actorId, "ORG_OWNER",
-                "Tạo lịch với Nguyễn Văn B hôm nay, dịch vụ là tư vấn", "vi-VN", sessionId, prior);
+                "Đặt lịch với Nguyễn Văn B", "vi-VN", sessionId);
+
+        assertEquals(BizAppIntentRouter.Intent.APP_RECORD_CREATE, result.intent());
+        assertNull(result.actionCard(), "every slot was invented, so the router must ask instead of propose");
+        assertEquals("Awaiting record details", result.reason());
+        assertFalse(result.reply().contains("Nguyễn Văn A"), "an invented name must never reach the reply");
+        assertFalse(result.reply().contains("a@example.com"), "an invented email must never reach the reply");
+        assertTrue(result.reply().contains("Tên khách"), result.reply());
+    }
+
+    @Test
+    void technicalParserFillsIsoDateAndEmailWithoutAnySlotCall() {
+        slotAgent.setSlotMode("regex");
+        answers(createIntent("{}"), "{\"fields\":{}}");
+
+        var result = router.route(tenantId, orgId, actorId, "ORG_OWNER",
+                "Đặt lịch hẹn ngày 2026-12-02, email an@example.com", "vi-VN", sessionId);
 
         assertEquals(BizAppIntentRouter.Intent.APP_RECORD_CREATE, result.intent());
         @SuppressWarnings("unchecked")
         Map<String, Object> fields = (Map<String, Object>) result.actionCard().get("fields");
-        assertNotEquals("Nguyễn Văn A", fields.get("customerName"));
-        assertFalse(fields.containsKey("customerEmail"), "no invented email on the card");
-        assertEquals("INVALID", result.actionCard().get("status"),
-                "name/email are missing, so the router must ask instead of proposing");
-    }
-
-    @Test
-    void llmFailureDegradesToDeterministicExtraction() {
-        List<ChatMessage> prior = List.of(userMessage("Bạn có thể đặt lịch cho tôi không?"));
-
-        when(aiInferenceApi.completeJson(any())).thenThrow(new IllegalStateException("model down"));
-
-        var result = router.route(tenantId, orgId, actorId, "ORG_OWNER",
-                "Nguyễn Văn A, hôm nay, lúc 21h22", "vi-VN", sessionId, prior);
-
-        // Degraded path == pre-agent behavior: date extracted, name/time lost,
-        // required-field prompt remains valid (no crash, no fabricated slots).
-        assertEquals(BizAppIntentRouter.Intent.APP_RECORD_CREATE, result.intent());
+        assertEquals("2026-12-02", fields.get("bookingDate"));
+        assertEquals("an@example.com", fields.get("customerEmail"));
+        assertFalse(fields.containsKey("customerName"), "names are never parsed lexically");
         assertEquals("INVALID", result.actionCard().get("status"));
+    }
 
-        @SuppressWarnings("unchecked")
-        Map<String, Object> fields = (Map<String, Object>) result.actionCard().get("fields");
-        assertEquals(LocalDate.now().toString(), fields.get("bookingDate"));
-        assertFalse(fields.containsKey("customerName"));
+    @Test
+    void modelDownReturnsNoneInsteadOfAGuessedCard() {
+        when(aiInferenceApi.completeJson(any(StructuredJsonRequest.class)))
+                .thenThrow(new IllegalStateException("model down"));
+
+        var result = router.route(tenantId, orgId, actorId, "ORG_OWNER",
+                "Đặt lịch cho Nguyễn Văn A", "vi-VN", sessionId);
+
+        assertEquals(BizAppIntentRouter.Intent.NONE, result.intent());
+        assertNull(result.actionCard());
     }
 }

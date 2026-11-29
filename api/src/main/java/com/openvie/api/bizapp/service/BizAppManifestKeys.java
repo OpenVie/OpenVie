@@ -34,6 +34,8 @@ import java.util.Set;
 public final class BizAppManifestKeys {
 
     private static final int MAX_MESSAGES = 12;
+    private static final int MAX_ACTION_EXAMPLES = 20;
+    private static final int MAX_ACTION_EXAMPLE_LENGTH = 200;
 
     private static final Set<String> MANIFEST = Set.of("schema", "kind", "name", "version",
             "icon", "storage", "rbac", "entities", "blocks", "ui", "conversational");
@@ -43,7 +45,9 @@ public final class BizAppManifestKeys {
     private static final Set<String> BLOCK = Set.of("id", "type", "params");
     private static final Set<String> RBAC = Set.of("read", "write", "delete", "approve", "submit");
     private static final Set<String> UI = Set.of("views", "layout");
-    private static final Set<String> CONVERSATIONAL = Set.of("triggers", "description");
+    private static final Set<String> CONVERSATIONAL = Set.of("triggers", "description", "actions");
+    private static final Set<String> CONVERSATIONAL_ACTIONS =
+            Set.of("query", "detail", "create", "update", "archive", "submit");
     private static final Set<String> LOCALIZED = Set.of("vi", "en");
     private static final Set<String> KNOWLEDGE = Set.of("project", "titleField", "fields");
     private static final Set<String> OPTION_DETAIL = Set.of("label", "aliases");
@@ -168,8 +172,43 @@ public final class BizAppManifestKeys {
 
     private static void conversational(List<String> messages, Object raw) {
         Map<String, Object> conversational = map(raw);
-        if (conversational != null) {
-            check(messages, conversational, CONVERSATIONAL, "conversational");
+        if (conversational == null) {
+            return;
+        }
+        check(messages, conversational, CONVERSATIONAL, "conversational");
+        Object rawActions = conversational.get("actions");
+        Map<String, Object> actions = map(rawActions);
+        if (actions == null) {
+            if (rawActions != null && messages.size() < MAX_MESSAGES) {
+                hint(messages, "conversational.actions",
+                        "expected an object of action name to example list");
+            }
+            return;
+        }
+        check(messages, actions, CONVERSATIONAL_ACTIONS, "conversational.actions");
+        for (Map.Entry<String, Object> entry : actions.entrySet()) {
+            if (!CONVERSATIONAL_ACTIONS.contains(entry.getKey())) {
+                continue;
+            }
+            String path = "conversational.actions." + entry.getKey();
+            if (!(entry.getValue() instanceof List<?> examples)) {
+                hint(messages, path, "expected an array of example strings");
+                continue;
+            }
+            if (examples.size() > MAX_ACTION_EXAMPLES) {
+                hint(messages, path, "holds " + examples.size() + " examples, the maximum is "
+                        + MAX_ACTION_EXAMPLES);
+            }
+            for (int index = 0; index < examples.size() && index < MAX_ACTION_EXAMPLES; index++) {
+                Object example = examples.get(index);
+                String text = example == null ? "" : String.valueOf(example).trim();
+                if (text.isEmpty()) {
+                    hint(messages, path + "[" + index + "]", "examples must be non-blank strings");
+                } else if (text.length() > MAX_ACTION_EXAMPLE_LENGTH) {
+                    hint(messages, path + "[" + index + "]", "is " + text.length()
+                            + " characters long, the maximum is " + MAX_ACTION_EXAMPLE_LENGTH);
+                }
+            }
         }
     }
 

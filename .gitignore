@@ -25,3 +25,4 @@ docker-compose.override.yml
 !.env.production.example
 
 .claude
+.tmp
