@@ -34,6 +34,21 @@ public interface BizAppRecordRepository extends JpaRepository<BizAppRecord, UUID
 
     long countByTenantIdAndAppKindAndEntityAndStatus(UUID tenantId, String appKind, String entity, String status);
 
+    /**
+     * Updates only the projection state inside {@code runtime}. Projection is
+     * asynchronous, so saving a previously loaded record snapshot here would
+     * overwrite newer payload changes.
+     */
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query(value = """
+            UPDATE bizapp_records
+            SET runtime = jsonb_set(COALESCE(runtime, '{}'::jsonb), '{knowledge}', CAST(:knowledge AS jsonb), true)
+            WHERE id = :id
+            """, nativeQuery = true)
+    int updateKnowledgeRuntime(
+            @org.springframework.data.repository.query.Param("id") UUID id,
+            @org.springframework.data.repository.query.Param("knowledge") String knowledge);
+
     java.util.List<BizAppRecord> findByTenantIdAndAppKind(UUID tenantId, String appKind);
 
     Optional<BizAppRecord> findByTenantIdAndAppKindAndEntityAndDedupeKey(

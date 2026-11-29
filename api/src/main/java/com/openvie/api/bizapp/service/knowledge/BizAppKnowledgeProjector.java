@@ -20,7 +20,6 @@ import com.openvie.api.bizapp.dto.BizAppManifest.Manifest;
 import com.openvie.api.bizapp.model.BizAppInstallation;
 import com.openvie.api.bizapp.model.BizAppRecord;
 import com.openvie.api.bizapp.service.BizAppReportResolver;
-import com.openvie.api.bizapp.service.storage.BizAppStorageRouter;
 import com.openvie.api.document.api.DocumentApi;
 import com.openvie.api.document.api.DocumentKind;
 import com.openvie.api.tenant.api.TenantKnowledgeApi;
@@ -31,7 +30,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
-import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
 
@@ -56,8 +54,8 @@ public class BizAppKnowledgeProjector {
 
     private final DocumentApi documentApi;
     private final TenantKnowledgeApi tenantKnowledgeApi;
-    private final BizAppStorageRouter storageRouter;
     private final BizAppReportResolver reportResolver;
+    private final BizAppProjectionStateWriter projectionStateWriter;
 
     @Setter
     @Value("${app.bizapps.projection-debounce-ms:30000}")
@@ -105,19 +103,19 @@ public class BizAppKnowledgeProjector {
             try {
                 if ("ARCHIVED".equalsIgnoreCase(record.getStatus())) {
                     documentApi.deleteByFileName(tenantId, kbId, fileName);
-                    updateRecordKnowledgeState(record, "DELETED");
+                    updateRecordKnowledgeState(record.getId(), "DELETED");
                     return;
                 }
 
                 String markdown = buildRecordMarkdown(entityDef, record, manifest);
                 String sourceRef = "bizapp:" + record.getAppKind() + ":" + record.getEntity();
                 documentApi.ingestText(tenantId, actorId, kbId, fileName, markdown, DocumentKind.BIZAPP_RECORD, sourceRef);
-                updateRecordKnowledgeState(record, "PROJECTED");
+                updateRecordKnowledgeState(record.getId(), "PROJECTED");
                 log.info("Projected record {} ({}) to knowledge base {}", record.getId(), record.getEntity(), kbId);
 
             } catch (Exception ex) {
                 log.warn("Failed to project record {} to knowledge base: {}", record.getId(), ex.getMessage());
-                updateRecordKnowledgeState(record, "FAILED");
+                updateRecordKnowledgeState(record.getId(), "FAILED");
             }
         }
     }
@@ -254,12 +252,9 @@ public class BizAppKnowledgeProjector {
         return sb.toString();
     }
 
-    private void updateRecordKnowledgeState(BizAppRecord record, String state) {
+    private void updateRecordKnowledgeState(UUID recordId, String state) {
         try {
-            Map<String, Object> r = new LinkedHashMap<>(record.getRuntime() == null ? Map.of() : record.getRuntime());
-            r.put("knowledge", Map.of("state", state, "updatedAt", Instant.now().toString()));
-            record.setRuntime(r);
-            storageRouter.route(record.getAppKind(), record.getEntity()).save(record);
+            projectionStateWriter.mark(recordId, state);
         } catch (Exception ex) {
             log.debug("Could not record knowledge projection runtime state: {}", ex.getMessage());
         }

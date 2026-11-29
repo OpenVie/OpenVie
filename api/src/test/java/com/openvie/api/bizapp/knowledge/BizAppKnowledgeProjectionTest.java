@@ -34,6 +34,7 @@ import com.openvie.api.bizapp.model.BizAppInstallation;
 import com.openvie.api.bizapp.model.BizAppRecord;
 import com.openvie.api.bizapp.service.BizAppReportResolver;
 import com.openvie.api.bizapp.service.knowledge.BizAppKnowledgeProjector;
+import com.openvie.api.bizapp.service.knowledge.BizAppProjectionStateWriter;
 import com.openvie.api.bizapp.service.storage.BizAppStorageRouter;
 import com.openvie.api.bizapp.service.storage.BizAppStorageStore;
 import com.openvie.api.document.api.DocumentApi;
@@ -72,7 +73,7 @@ class BizAppKnowledgeProjectionTest {
         when(tenantKnowledgeApi.getOrCreateAppKnowledgeBase(any(), any(), anyBoolean())).thenReturn(kbId);
         when(storageRouter.route(any(), any())).thenReturn(storageStore);
 
-        projector = new BizAppKnowledgeProjector(documentApi, tenantKnowledgeApi, storageRouter, reportResolver);
+        projector = new BizAppKnowledgeProjector(documentApi, tenantKnowledgeApi, reportResolver, mock(BizAppProjectionStateWriter.class));
     }
 
     private Entity projectedEntity() {

@@ -20,6 +20,7 @@ import com.openvie.api.bizapp.service.BizAppInstallService;
 import com.openvie.api.bizapp.service.BizAppMarketplaceService;
 import com.openvie.api.bizapp.service.BizAppRecordService;
 import com.openvie.api.bizapp.service.BizAppReportResolver;
+import com.openvie.api.bizapp.service.knowledge.BizAppProjectionStateWriter;
 import com.openvie.api.common.exception.custom.BadRequestException;
 import com.openvie.api.common.exception.custom.ResourceNotFoundException;
 import com.openvie.api.testsupport.PostgresTestContainer;
@@ -93,6 +94,9 @@ class BizAppInstallFlowIntegrationTest {
 
     @Autowired
     private BizAppReportResolver reportResolver;
+
+    @Autowired
+    private BizAppProjectionStateWriter projectionStateWriter;
 
     @Autowired
     private EntityManager em;
@@ -195,6 +199,22 @@ class BizAppInstallFlowIntegrationTest {
         assertThrows(ResourceNotFoundException.class,
                 () -> recordService.update(workspaceId, ownerId, "ORG_OWNER", "crm", "leads",
                         created.id(), Map.of("stage", "LOST")));
+    }
+
+    @Test
+    void projectionStateWriteKeepsConcurrentPayloadUpdate() {
+        installCrm();
+        RecordView created = recordService.create(workspaceId, ownerId, "ORG_OWNER", "crm", "leads",
+                Map.of("name", "Projection Race", "stage", "NEW"));
+        recordService.update(workspaceId, ownerId, "ORG_OWNER", "crm", "leads", created.id(),
+                Map.of("stage", "WON"));
+
+        projectionStateWriter.mark(created.id(), "PROJECTED");
+
+        RecordView reloaded = recordService.get(workspaceId, "crm", "leads", created.id(), "ORG_OWNER");
+        assertEquals("WON", reloaded.payload().get("stage"),
+                "asynchronous projection state must not restore a stale payload");
+        assertNotNull(reloaded.runtime().get("knowledge"));
     }
 
     @Test

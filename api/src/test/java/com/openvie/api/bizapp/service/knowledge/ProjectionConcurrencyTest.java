@@ -58,8 +58,8 @@ class ProjectionConcurrencyTest {
         projector = new BizAppKnowledgeProjector(
                 documentApi,
                 tenantKnowledgeApi,
-                storageRouter,
-                reportResolver
+                reportResolver,
+                mock(BizAppProjectionStateWriter.class)
         );
     }
 

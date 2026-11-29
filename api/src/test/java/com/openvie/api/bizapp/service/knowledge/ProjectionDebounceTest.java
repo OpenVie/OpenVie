@@ -56,8 +56,8 @@ class ProjectionDebounceTest {
         projector = new BizAppKnowledgeProjector(
                 documentApi,
                 tenantKnowledgeApi,
-                storageRouter,
-                reportResolver
+                reportResolver,
+                mock(BizAppProjectionStateWriter.class)
         );
         projector.setDebounceMs(30000); // 30s debounce
     }
