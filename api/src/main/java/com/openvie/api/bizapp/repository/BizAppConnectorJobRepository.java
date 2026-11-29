@@ -30,9 +30,8 @@ public interface BizAppConnectorJobRepository extends JpaRepository<BizAppConnec
      * workers from claiming the same row without serializing the whole queue.
      */
     @Query(value = "SELECT j.id FROM bizapp_connector_jobs j "
-            + "JOIN tenants t ON t.id = j.tenant_id "
-            + "WHERE j.status = 'PENDING' AND j.next_attempt_at <= now() AND t.status = 'ACTIVE' "
-            + "ORDER BY j.next_attempt_at ASC LIMIT :limit FOR UPDATE OF j SKIP LOCKED", nativeQuery = true)
+            + "WHERE j.status = 'PENDING' AND j.next_attempt_at <= now() "
+            + "ORDER BY j.next_attempt_at ASC LIMIT :limit FOR UPDATE SKIP LOCKED", nativeQuery = true)
     List<UUID> claimDueIds(@Param("limit") int limit);
 
     Optional<BizAppConnectorJob> findFirstByInstallationIdAndBlockIdAndRecordIdOrderByCreatedAtDesc(

@@ -12,7 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package com.openvie.api.common.retention;
+package com.openvie.api.bootstrap.retention;
+
+import com.openvie.api.common.retention.RetentionProperties;
 
 import com.openvie.api.bizapp.model.BizAppRecord;
 import com.openvie.api.bizapp.repository.BizAppConnectorJobRepository;
@@ -106,6 +108,17 @@ public class RetentionSweepService {
         return (int) page.getTotalElements();
     }
 
+    /** Archived workspaces and legal holds never lose their records. */
+    private boolean workspaceEligibleForRecordPurge(BizAppRecord record) {
+        if (record.getTenantId() == null) {
+            return false;
+        }
+        Tenant workspace = tenantRepository.findById(record.getTenantId()).orElse(null);
+        return workspace != null
+                && workspace.getStatus() == TenantStatus.ACTIVE
+                && !workspace.isLegalHold();
+    }
+
     /** @return {eligible, purged} */
     int[] sweepRecords(LocalDateTime now) {
         int days = properties.recordDays();
@@ -113,10 +126,10 @@ public class RetentionSweepService {
             return new int[]{0, 0};
         }
         LocalDateTime cutoff = now.minusDays(days);
-        // The query joins tenants: legal-hold workspaces and archived
-        // workspaces are never record-purge candidates.
         java.util.List<BizAppRecord> candidates = recordRepository.findPurgeCandidates(
-                cutoff, properties.maxRecordsPerRun());
+                        cutoff, properties.maxRecordsPerRun()).stream()
+                .filter(this::workspaceEligibleForRecordPurge)
+                .toList();
         int eligible = candidates.size();
         if (!properties.recordPurgeEnabled()) {
             if (eligible > 0) {

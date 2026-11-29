@@ -51,6 +51,9 @@ public interface TenantIdentityApi {
     /** True once setup has created the first account. */
     boolean accountExists();
 
+    /** True when the workspace exists and is ACTIVE. */
+    boolean isWorkspaceActive(UUID workspaceId);
+
     /**
      * What the public web client may offer: the setup form while no account
      * exists, then registration only if the organization enabled it.

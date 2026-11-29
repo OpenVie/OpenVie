@@ -73,6 +73,9 @@ public class BizAppBookingReminderScheduler {
         LocalDateTime now = LocalDateTime.now();
         List<BizAppRecord> candidates = recordRepository.findDueRemindersBatch(BOOKING_KIND, BOOKING_ENTITY, 50);
         for (BizAppRecord record : candidates) {
+            if (!tenantIdentityApi.isWorkspaceActive(record.getTenantId())) {
+                continue;
+            }
             try {
                 processRecord(record, now);
             } catch (Exception ex) {

@@ -94,6 +94,13 @@ public class TenantModuleApiImpl implements TenantIdentityApi {
 
     @Override
     @Transactional(readOnly = true)
+    public boolean isWorkspaceActive(java.util.UUID workspaceId) {
+        return workspaceId != null && tenantRepository.existsByIdAndStatus(
+                workspaceId, com.openvie.api.tenant.api.TenantStatus.ACTIVE);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public RegistrationStatus registrationStatus() {
         if (userRepository.count() == 0) {
             return new RegistrationStatus(true, false);

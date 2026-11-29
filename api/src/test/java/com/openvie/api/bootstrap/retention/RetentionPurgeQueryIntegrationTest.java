@@ -12,10 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package com.openvie.api.common.retention;
+package com.openvie.api.bootstrap.retention;
 
 import com.openvie.api.bizapp.model.BizAppRecord;
-import com.openvie.api.bizapp.repository.BizAppRecordRepository;
 import com.openvie.api.tenant.api.OrgRole;
 import com.openvie.api.tenant.api.TenantStatus;
 import com.openvie.api.tenant.api.UserStatus;
@@ -34,7 +33,6 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -53,7 +51,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
         "spring.jpa.hibernate.ddl-auto=validate",
         "spring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect",
         "spring.jpa.show-sql=false",
-        "spring.datasource.driver-class-name=org.postgresql.Driver"
+        "spring.datasource.driver-class-name=org.postgresql.Driver",
+        "app.retention.workspace-days=0",
+        "app.retention.bizapp-record-days=30",
+        "app.retention.bizapp-record-purge-enabled=true",
+        "app.retention.max-records-per-run=100"
 })
 @ActiveProfiles("test")
 class RetentionPurgeQueryIntegrationTest {
@@ -76,12 +78,11 @@ class RetentionPurgeQueryIntegrationTest {
     private TransactionTemplate transactions;
 
     @Autowired
-    private BizAppRecordRepository records;
+    private RetentionSweepService sweepService;
 
     @Test
     void excludesLegalHoldAndArchivedWorkspaces() {
-        LocalDateTime cutoff = LocalDateTime.now().minusDays(30);
-        Set<UUID> candidates = transactions.execute(status -> {
+        Set<UUID> expectedRemaining = transactions.execute(status -> {
             String suffix = String.valueOf(SUFFIX.incrementAndGet());
 
             Organization organization = new Organization();
@@ -100,19 +101,23 @@ class RetentionPurgeQueryIntegrationTest {
             em.persist(owner);
             em.flush();
 
-            UUID activeRecord = record(organization, owner, "active-" + suffix,
+            record(organization, owner, "active-" + suffix,
                     TenantStatus.ACTIVE, false);
-            record(organization, owner, "held-" + suffix, TenantStatus.ACTIVE, true);
-            record(organization, owner, "archived-ws-" + suffix, TenantStatus.ARCHIVED, false);
+            UUID heldRecord = record(organization, owner, "held-" + suffix, TenantStatus.ACTIVE, true);
+            UUID archivedWorkspaceRecord = record(organization, owner, "archived-ws-" + suffix,
+                    TenantStatus.ARCHIVED, false);
 
             em.flush();
-            return Set.of(activeRecord);
+            return Set.of(heldRecord, archivedWorkspaceRecord);
         });
 
-        List<BizAppRecord> purgeCandidates = records.findPurgeCandidates(cutoff, 100);
+        sweepService.sweep();
 
-        assertEquals(candidates,
-                purgeCandidates.stream().map(BizAppRecord::getId).collect(Collectors.toSet()));
+        Set<UUID> remaining = transactions.execute(status -> em.createQuery(
+                        "select r.id from BizAppRecord r", UUID.class)
+                .getResultList().stream().collect(Collectors.toSet()));
+
+        assertEquals(expectedRemaining, remaining);
     }
 
     private UUID record(Organization organization, User owner, String slug,

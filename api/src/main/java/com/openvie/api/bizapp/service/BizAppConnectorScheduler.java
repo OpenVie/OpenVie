@@ -65,7 +65,7 @@ public class BizAppConnectorScheduler {
     private final BizAppInstallationRepository installationRepository;
     private final BizAppManifestParser manifestParser;
     private final BizAppStorageRouter storageRouter;
-    private final com.openvie.api.tenant.repository.TenantRepository tenantRepository;
+    private final com.openvie.api.tenant.api.TenantIdentityApi tenantIdentityApi;
 
     @Scheduled(fixedDelayString = "${app.bizapps.connectors.scan-delay-ms:15000}")
     public void scanSchedules() {
@@ -87,8 +87,7 @@ public class BizAppConnectorScheduler {
 
     /** Archived workspaces must not keep calling external systems. */
     private boolean tenantActive(java.util.UUID tenantId) {
-        return tenantId != null && tenantRepository.existsByIdAndStatus(
-                tenantId, com.openvie.api.tenant.api.TenantStatus.ACTIVE);
+        return tenantId != null && tenantIdentityApi.isWorkspaceActive(tenantId);
     }
 
     private void scan(BizAppInstallation installation) {

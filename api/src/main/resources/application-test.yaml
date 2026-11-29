@@ -53,6 +53,10 @@ spring:
   flyway:
     enabled: false
   datasource:
+    hikari:
+      # Many @SpringBootTest contexts share one Postgres test container; keep
+      # each pool small so the container's connection budget is not exhausted.
+      maximum-pool-size: 2
     # MODE=PostgreSQL keeps jsonb/JSON columns faithful; the custom IDENTITY
     # domain exists only because Flowable's H2 task-log schema defines
     # ACT_HI_TSK_LOG.ID_ with the legacy H2 "identity" type, which is not a

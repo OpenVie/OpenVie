@@ -12,12 +12,13 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package com.openvie.api.common.retention;
+package com.openvie.api.bootstrap.retention;
 
 import com.openvie.api.bizapp.model.BizAppRecord;
 import com.openvie.api.bizapp.repository.BizAppConnectorJobRepository;
 import com.openvie.api.bizapp.repository.BizAppRecordRepository;
 import com.openvie.api.common.enums.LogAction;
+import com.openvie.api.common.retention.RetentionProperties;
 import com.openvie.api.common.event.AuditLogEvent;
 import com.openvie.api.tenant.api.TenantStatus;
 import com.openvie.api.tenant.model.Tenant;
@@ -30,6 +31,7 @@ import org.springframework.data.domain.PageImpl;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -60,6 +62,11 @@ class RetentionSweepServiceTest {
         eventPublisher = mock(ApplicationEventPublisher.class);
         properties = mock(RetentionProperties.class);
         when(properties.maxRecordsPerRun()).thenReturn(200);
+        Tenant workspace = new Tenant();
+        workspace.setId(tenantId);
+        workspace.setStatus(TenantStatus.ACTIVE);
+        workspace.setLegalHold(false);
+        when(tenantRepository.findById(tenantId)).thenReturn(Optional.of(workspace));
         service = new RetentionSweepService(
                 properties, tenantRepository, recordRepository, jobRepository, eventPublisher);
     }

@@ -44,6 +44,10 @@ async function mockComposerApi(page: Page) {
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
+    if (url.pathname.endsWith("/auth/csrf")) {
+      await route.fulfill({ json: { token: "e2e-csrf" } });
+      return;
+    }
     if (url.pathname.endsWith("/auth/refresh")) {
       await route.fulfill({
         json: { accessToken: "e2e-token", tokenType: "Bearer", expiresIn: 3600, user: USER },

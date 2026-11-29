@@ -40,18 +40,14 @@ public interface BizAppRecordRepository extends JpaRepository<BizAppRecord, UUID
             UUID tenantId, String appKind, String entity, String dedupeKey);
 
     /**
-     * Purge candidates: archived records old enough to expire, restricted to
-     * tenants that are ACTIVE and not under legal hold. Workspaces that are
-     * archived themselves are excluded — their hard removal is a reviewed
-     * workspace runbook, not a record sweep.
+     * Purge candidates: archived records old enough to expire. The retention
+     * service applies the workspace ACTIVE/legal-hold fence through the tenant
+     * boundary, so this query never joins a table owned by another module.
      */
     @org.springframework.data.jpa.repository.Query(value = """
             SELECT r.* FROM bizapp_records r
-            JOIN tenants t ON t.id = r.tenant_id
             WHERE r.status = 'ARCHIVED'
               AND r.archived_at < :cutoff
-              AND t.status = 'ACTIVE'
-              AND t.legal_hold = false
             ORDER BY r.archived_at ASC
             LIMIT :limit
             """, nativeQuery = true)
@@ -70,9 +66,7 @@ public interface BizAppRecordRepository extends JpaRepository<BizAppRecord, UUID
 
     @org.springframework.data.jpa.repository.Query(value = """
             SELECT r.* FROM bizapp_records r
-            JOIN tenants t ON t.id = r.tenant_id
-            WHERE t.status = 'ACTIVE'
-              AND r.app_kind = :appKind
+            WHERE r.app_kind = :appKind
               AND r.entity = :entity
               AND r.status = 'ACTIVE'
               AND (r.runtime ->> 'reminderSentAt') IS NULL

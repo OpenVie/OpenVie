@@ -61,7 +61,7 @@ class BizAppConnectorWorkerTest {
     private BizAppManifestParser manifestParser;
     private BizAppConnectorJobService jobService;
     private BizAppConnectorWorker worker;
-    private com.openvie.api.tenant.repository.TenantRepository tenantRepository;
+    private com.openvie.api.tenant.api.TenantIdentityApi tenantIdentityApi;
 
     private final UUID orgId = UUID.randomUUID();
     private final UUID tenantId = UUID.randomUUID();
@@ -91,14 +91,13 @@ class BizAppConnectorWorkerTest {
         when(jobRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         jobService = new BizAppConnectorJobService(jobRepository, installationRepository,
                 manifestParser, new BizAppConnectorSpecParser(), InlineTransactions.create());
-        tenantRepository = mock(com.openvie.api.tenant.repository.TenantRepository.class);
-        when(tenantRepository.existsByIdAndStatus(tenantId,
-                com.openvie.api.tenant.api.TenantStatus.ACTIVE)).thenReturn(true);
+        tenantIdentityApi = mock(com.openvie.api.tenant.api.TenantIdentityApi.class);
+        when(tenantIdentityApi.isWorkspaceActive(tenantId)).thenReturn(true);
         worker = new BizAppConnectorWorker(
                 new BizAppProperties(true, false, false, false, ""),
                 new BizAppConnectorProperties(true, 15_000, 5_000, 20),
                 jobService, executor, jobRepository, installationRepository, recordRepository,
-                manifestParser, InlineTransactions.create(), tenantRepository);
+                manifestParser, InlineTransactions.create(), tenantIdentityApi);
     }
 
     private BizAppConnectorJob pendingJob(int attempt, int maxAttempts) {
@@ -255,8 +254,7 @@ class BizAppConnectorWorkerTest {
         stubClaim(job);
         stubInstallation(true);
         stubRecord("ACTIVE");
-        when(tenantRepository.existsByIdAndStatus(tenantId,
-                com.openvie.api.tenant.api.TenantStatus.ACTIVE)).thenReturn(false);
+        when(tenantIdentityApi.isWorkspaceActive(tenantId)).thenReturn(false);
 
         worker.processDueJobs();
 
@@ -270,7 +268,7 @@ class BizAppConnectorWorkerTest {
                 new BizAppProperties(true, false, false, false, ""),
                 new BizAppConnectorProperties(false, 15_000, 5_000, 20),
                 jobService, executor, jobRepository, installationRepository, recordRepository,
-                manifestParser, InlineTransactions.create(), tenantRepository);
+                manifestParser, InlineTransactions.create(), tenantIdentityApi);
 
         worker.processDueJobs();
 

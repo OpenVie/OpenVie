@@ -57,7 +57,7 @@ public class BizAppConnectorWorker {
     private final BizAppRecordRepository recordRepository;
     private final BizAppManifestParser manifestParser;
     private final TransactionTemplate transactions;
-    private final com.openvie.api.tenant.repository.TenantRepository tenantRepository;
+    private final com.openvie.api.tenant.api.TenantIdentityApi tenantIdentityApi;
 
     @Scheduled(fixedDelayString = "${app.bizapps.connectors.worker-delay-ms:5000}")
     public void processDueJobs() {
@@ -116,8 +116,8 @@ public class BizAppConnectorWorker {
             throw ConnectorException.permanent(
                     "connector job " + jobId + " belongs to an inactive installation");
         }
-        if (installation.getTenantId() == null || !tenantRepository.existsByIdAndStatus(
-                installation.getTenantId(), com.openvie.api.tenant.api.TenantStatus.ACTIVE)) {
+        if (installation.getTenantId() == null
+                || !tenantIdentityApi.isWorkspaceActive(installation.getTenantId())) {
             throw ConnectorException.permanent(
                     "connector job " + jobId + " belongs to an archived workspace");
         }
