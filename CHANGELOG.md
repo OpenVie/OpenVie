@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.1.1] — 2026-11-29
+
+### Fixed
+- **Knowledge projection no longer overwrites BizApp records**: asynchronous projection saved a previously loaded record snapshot, which could restore an older `payload` or `status` after a newer update. It now updates only `runtime.knowledge` with an atomic `jsonb_set`; a regression test covers a projection-state write after a concurrent payload update.
+
 ## [v1.1.0] — 2026-11-29
 
 ### Added
