@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [v1.1.0] — 2026-11-29
 
 ### Added
 - **Manifest action examples (`conversational.actions`)**: `bizapp.v1` gains an optional `actions` object (`query`, `detail`, `create`, `update`, `archive`, `submit`, 2–20 examples each, `{field}` placeholders allowed) that is now the single source of truth for what a user says to an app. The intent model reads every installed app's examples, `ManifestActionMatcher` replays them deterministically, and the composer gets a **Conversational** tab (triggers, description, per-action examples) with `BizApps.composer.conversational.*` strings in both locales. CRM, Booking and Signature Request ship with examples; the leave app's installed manifest was updated in place.
