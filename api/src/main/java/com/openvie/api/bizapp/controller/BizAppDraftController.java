@@ -22,7 +22,13 @@ import com.openvie.api.bizapp.dto.BizAppDtos.ValidateManifestRequest;
 import com.openvie.api.bizapp.dto.BizAppDtos.ValidationResult;
 import com.openvie.api.bizapp.service.BizAppDraftService;
 import com.openvie.api.common.controller.BaseController;
+import com.openvie.api.common.exception.ErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import com.openvie.api.bizapp.api.BizAppRuntimeApi;
@@ -46,6 +52,7 @@ import java.util.List;
 import java.util.UUID;
 
 @Tag(name = "BizApp Drafts", description = "AI drafting and visual composer draft operations (ORG_OWNER only)")
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/v1/bizapps")
 @RequiredArgsConstructor
@@ -56,12 +63,23 @@ public class BizAppDraftController extends BaseController {
     @org.springframework.context.annotation.Lazy
     private BizAppRuntimeApi.RecentTurnsProvider recentTurnsProvider;
 
+    @Schema(description = "Generate a manifest draft from the recent turns of one chat session.")
     public record DraftFromChatRequest(
+            @Schema(description = "Chat session whose recent turns are used as drafting context.",
+                    example = "1f0f8f5e-6a1d-4f3d-9a6a-2f6f5f7d8e90")
             @NotNull UUID sessionId,
+            @Schema(description = "Optional extra instruction for the drafting model.")
             String hint
     ) {}
 
     @Operation(summary = "Generate draft from chat history", description = "Drafts a new manifest using conversation turns from chat session (ORG_OWNER only).")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Draft generated and stored."),
+            @ApiResponse(responseCode = "400", description = "The session id or hint is invalid.",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Chat session not found.",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     @PostMapping("/drafts/from-chat")
     public ResponseEntity<GenerateDraftResponse> generateFromChat(
             @Valid @RequestBody DraftFromChatRequest body,
@@ -79,6 +97,11 @@ public class BizAppDraftController extends BaseController {
         return ResponseEntity.status(HttpStatus.CREATED).body(resp);
     }
     @Operation(summary = "Stateless manifest validation", description = "Validates a manifest against bizapp.v1 without saving.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Validation result; `ok` is false when errors are present."),
+            @ApiResponse(responseCode = "400", description = "The request body is not a manifest object.",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     @PostMapping("/validate")
     public ResponseEntity<ValidationResult> validate(
             @RequestBody ValidateManifestRequest request,
@@ -88,6 +111,11 @@ public class BizAppDraftController extends BaseController {
     }
 
     @Operation(summary = "Generate manifest draft via AI", description = "Drafts a new manifest using the configured LLM.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Draft generated and stored."),
+            @ApiResponse(responseCode = "400", description = "The prompt or base template is invalid.",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     @PostMapping("/drafts/generate")
     public ResponseEntity<GenerateDraftResponse> generateDraft(
             @Valid @RequestBody GenerateDraftRequest request,

@@ -14,27 +14,34 @@
 
 package com.openvie.api.auth.dto.response;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Getter;
 
 @Getter
 @Builder
+@Schema(description = "Credential pair plus the identity and active workspace resolved from the token.")
 public class AuthResponse {
+    @Schema(description = "Internal JWT access token.")
     private String accessToken;
+    @Schema(description = "Token scheme; always `Bearer`.", example = "Bearer")
     private String tokenType;
+    @Schema(description = "Access-token lifetime in seconds.", example = "3600")
     private long expiresIn;         // access token expiry in seconds
+    @Schema(description = "Resolved user, organization, active workspace and effective roles.")
     private UserInfo user;
 
     @Getter
     @Builder
+    @Schema(description = "Identity and authorization context carried by the access token.")
     public static class UserInfo {
-        private String userId;
-        private String orgId;
-        private String activeWorkspaceId;
-        private String fullName;
-        private String email;
-        private String orgRole;
-        private String workspaceRole;
-        private boolean mustChangePassword;
+        @Schema(description = "User id.") private String userId;
+        @Schema(description = "Organization id.") private String orgId;
+        @Schema(description = "Active workspace id.") private String activeWorkspaceId;
+        @Schema(description = "Display name.") private String fullName;
+        @Schema(description = "Account email.") private String email;
+        @Schema(description = "Organization role: `ORG_OWNER`, `WORKSPACE_ADMIN` or `MEMBER`.") private String orgRole;
+        @Schema(description = "Effective role in the active workspace.") private String workspaceRole;
+        @Schema(description = "True when the account must rotate its password before normal use.") private boolean mustChangePassword;
     }
 }

@@ -61,6 +61,7 @@ public final class BizAppDtos {
     ) {
     }
 
+    @Schema(description = "AI draft request: a free-form prompt plus optional locale and base template.")
     public record GenerateDraftRequest(
             @NotBlank String prompt,
             String locale,
@@ -72,6 +73,7 @@ public final class BizAppDtos {
     public record ValidationIssue(String path, String message) {
     }
 
+    @Schema(description = "Manifest validation result: `ok` plus error strings and structured issue paths.")
     public record ValidationResult(
             boolean ok,
             List<String> errors,
@@ -83,6 +85,7 @@ public final class BizAppDtos {
         }
     }
 
+    @Schema(description = "Generated draft id, manifest, validation result and generation metadata.")
     public record GenerateDraftResponse(
             UUID draftId,
             Map<String, Object> manifest,
@@ -90,10 +93,12 @@ public final class BizAppDtos {
             Map<String, Object> meta
     ) {}
 
+    @Schema(description = "Stateless validation request; the manifest is not saved.")
     public record ValidateManifestRequest(
             @NotNull Map<String, Object> manifest
     ) {}
 
+    @Schema(description = "Create or update a composer draft; `id` is optional on the PUT /drafts/new path.")
     public record SaveDraftRequest(
             UUID id,
             String title,
@@ -102,6 +107,7 @@ public final class BizAppDtos {
             Map<String, Object> meta
     ) {}
 
+    @Schema(description = "Stored composer draft with its manifest, validation and generation metadata.")
     public record DraftView(
             UUID id,
             String title,
@@ -113,16 +119,19 @@ public final class BizAppDtos {
             LocalDateTime updatedAt
     ) {}
 
+    @Schema(description = "Import an `openvie.template.v1` envelope from inline content or a remote URL.")
     public record ImportTemplateRequest(
             String content,
             String url,
             String sha256
     ) {}
 
+    @Schema(description = "Create a draft from an existing template, retaining upstream author/license and appending a change entry.")
     public record RemixRequest(
             String summary
     ) {}
 
+    @Schema(description = "One entry in the remote template catalog index.")
     public record CatalogEntryView(
             String id,
             String name,

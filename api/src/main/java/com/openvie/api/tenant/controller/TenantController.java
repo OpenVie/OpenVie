@@ -15,6 +15,8 @@
 package com.openvie.api.tenant.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,6 +31,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 
 @Tag(name = "Tenants", description = "Endpoints for tenant management")
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/v1/tenants")
 @RequiredArgsConstructor
@@ -38,6 +41,7 @@ public class TenantController extends BaseController {
   @Operation(summary = "Get or provision the caller's workspace",
           description = "Returns the workspace bound to the caller's tenant token, provisioning a default one on first "
                   + "call (idempotent).")
+  @ApiResponse(responseCode = "200", description = "Workspace, knowledge base and chatbot bound to the caller's tenant.")
   @GetMapping("/me/workspace")
   public TenantWorkspaceResponse getMyWorkspace(HttpServletRequest request) {
     return tenantWorkspaceService.getOrProvisionWorkspace(getTenantId(request));

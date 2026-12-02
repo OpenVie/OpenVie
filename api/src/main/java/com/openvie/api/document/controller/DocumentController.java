@@ -47,6 +47,7 @@ import com.openvie.api.document.enums.DocumentStatus;
 import com.openvie.api.document.enums.DocumentType;
 import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -195,7 +196,9 @@ public class DocumentController extends BaseController {
     })
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<DocumentUploadResponse> upload(
+            @Parameter(description = "Document file sent as multipart/form-data.", required = true)
             @RequestParam("file") MultipartFile file,
+            @Parameter(description = "Target knowledge base id.", required = true)
             @RequestParam("knowledgeBaseId") UUID knowledgeBaseId,
             HttpServletRequest request
     ) {
@@ -227,7 +230,9 @@ public class DocumentController extends BaseController {
     @Operation(summary = "Download the original file",
             description = "Streams the stored original with its upload-time content type and file name.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "File bytes"),
+            @ApiResponse(responseCode = "200", description = "File bytes",
+                    content = @Content(mediaType = "application/octet-stream",
+                            schema = @Schema(type = "string", format = "binary"))),
             @ApiResponse(responseCode = "404", description = "Document not found in the caller's workspace",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "500", description = "Download failed while reading the stored file",
@@ -253,7 +258,9 @@ public class DocumentController extends BaseController {
             description = "Serves a persisted image (embedded picture or standalone image document) "
                     + "referenced by chat citations in the sources panel.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Image bytes"),
+            @ApiResponse(responseCode = "200", description = "Image bytes",
+                    content = @Content(mediaType = "application/octet-stream",
+                            schema = @Schema(type = "string", format = "binary"))),
             @ApiResponse(responseCode = "400", description = "The media identifier is malformed",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Document or image asset not found in the caller's workspace",

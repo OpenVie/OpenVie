@@ -14,9 +14,12 @@
 
 package com.openvie.api.document.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
+@Schema(description = "Stored document bytes with the original file name and content type.")
 public record DocumentDownloadResponse(
-        String fileName,
-        String contentType,
-        byte[] content
+        @Schema(description = "Original file name.") String fileName,
+        @Schema(description = "Original MIME type.") String contentType,
+        @Schema(description = "Raw file bytes.", type = "string", format = "binary") byte[] content
 ) {
 }
