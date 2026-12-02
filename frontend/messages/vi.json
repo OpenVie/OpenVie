@@ -120,7 +120,6 @@
       "saveFailed": "Không lưu được draft.",
       "installFailed": "Không cài được ứng dụng.",
       "templateNotFound": "Không tìm thấy template.",
-      "rename": "Đổi tên ứng dụng",
       "renameTitle": "Đổi tên ứng dụng",
       "renameDescription": "Mã kind và dữ liệu giữ nguyên; chỉ tên hiển thị thay đổi.",
       "nameVi": "Tên tiếng Việt",
@@ -129,8 +128,6 @@
       "cancel": "Hủy",
       "entityProperties": "Thuộc tính thực thể",
       "blockProperties": "Thuộc tính khối",
-      "advanced": "Nâng cao",
-      "internalId": "ID nội bộ",
       "delete": "Xóa",
       "close": "Đóng",
       "entitiesTitle": "Thực thể ({count})",
@@ -271,7 +268,8 @@
           "retry": "Chính sách thử lại",
           "qos": "QoS",
           "maxMessages": "Số tin tối đa"
-        }
+        },
+        "customEvent": "Tên sự kiện tùy chỉnh"
       },
       "json": {
         "title": "JSON manifest chuẩn bizapp.v1",
@@ -304,7 +302,6 @@
         "sort": "Sắp xếp",
         "addSort": "Thêm sắp xếp",
         "removeSort": "Xóa sắp xếp",
-        "maximumRows": "Số dòng tối đa",
         "advanced": "Nâng cao",
         "internalViewName": "Tên view nội bộ",
         "summaryText": "Tóm tắt {entity}{group}.",
@@ -329,7 +326,12 @@
         "filterAtLeast": "ít nhất",
         "filterLess": "nhỏ hơn",
         "filterAtMost": "nhiều nhất",
-        "filterEmpty": "trống"
+        "filterEmpty": "trống",
+        "limit": "Giới hạn báo cáo",
+        "engine": "Bộ máy báo cáo",
+        "enginePostgres": "PostgreSQL (bản ghi trực tiếp)",
+        "engineLakehouse": "Lakehouse (phân tích)",
+        "metricAlias": "Bí danh chỉ số"
       },
       "conversationalTab": "Hội thoại",
       "conversational": {
@@ -352,6 +354,180 @@
         "examplePlaceholder": "ví dụ: ai đang nghỉ",
         "maxExamples": "Tối đa {max} ví dụ cho mỗi danh sách.",
         "emptyExamples": "Chưa có ví dụ nào."
+      },
+      "renameApp": "Đổi tên ứng dụng",
+      "settingsTab": "Cài đặt",
+      "settings": {
+        "metadata": "Thông tin ứng dụng",
+        "kind": "Mã ứng dụng",
+        "kindHint": "Chữ thường, chữ số và dấu gạch nối; 2-32 ký tự.",
+        "version": "Phiên bản",
+        "icon": "Biểu tượng",
+        "storage": "Lưu trữ",
+        "storageHint": "Bản dựng này lưu bản ghi BizApp dưới dạng JSONB. Bộ kiểm tra từ chối lưu trữ typed.",
+        "rbac": "Phân quyền",
+        "views": "Các màn hình ứng dụng",
+        "addView": "Thêm màn hình",
+        "defaultViews": "Tạo màn hình mặc định",
+        "reportManaged": "Do trình tạo báo cáo quản lý",
+        "emptyViews": "Chưa có màn hình nào. Hãy tạo màn hình mặc định cho mọi thực thể.",
+        "useDefault": "Dùng mặc định",
+        "rbacWarning": "Đã khai báo Approve nhưng vai trò phê duyệt không nằm trong đó; bộ kiểm tra sẽ từ chối.",
+        "entityRbac": "Phân quyền thực thể",
+        "entityRbacHint": "Để trống để dùng phân quyền của ứng dụng.",
+        "schema": "Lược đồ manifest"
+      },
+      "params": {
+        "groups": {
+          "connection": "Kết nối",
+          "auth": "Xác thực",
+          "request": "Yêu cầu",
+          "sink": "Kết quả",
+          "schedule": "Lịch thu thập",
+          "advanced": "Nâng cao",
+          "sla": "SLA",
+          "message": "Nội dung",
+          "knowledge": "Tri thức",
+          "assistant": "Trợ lý"
+        },
+        "protocol": "Giao thức",
+        "url": "Địa chỉ API",
+        "method": "Phương thức HTTP",
+        "brokerUrl": "Địa chỉ broker",
+        "topic": "Chủ đề (topic)",
+        "qos": "QoS",
+        "maxMessages": "Số tin tối đa",
+        "credentialRef": "Thông tin xác thực",
+        "bodyTemplate": "Mẫu nội dung",
+        "responseMap": "Ánh xạ phản hồi",
+        "sink": {
+          "type": "Kiểu kết quả",
+          "entity": "Thực thể đích",
+          "mapping": "Ánh xạ trường",
+          "dedupeKey": "Khóa chống trùng"
+        },
+        "schedule": {
+          "every": "Thu thập mỗi",
+          "entity": "Thực thể cần đọc",
+          "select": "Chọn bản ghi",
+          "limit": "Số bản ghi tối đa"
+        },
+        "timeout": {
+          "connectMs": "Thời gian kết nối (ms)",
+          "readMs": "Thời gian đọc (ms)"
+        },
+        "retry": {
+          "maxAttempts": "Số lần thử tối đa",
+          "backoff": "Thời gian chờ"
+        },
+        "egress": {
+          "allowedHosts": "Máy chủ được phép"
+        },
+        "auth": {
+          "type": "Kiểu xác thực",
+          "header": "Header chữ ký",
+          "timestampHeader": "Header thời gian",
+          "secretRef": "Khóa ký",
+          "tokenUrl": "Địa chỉ token",
+          "scope": "Phạm vi",
+          "credentialRef": "Thông tin OAuth2"
+        },
+        "sla": {
+          "reminder": "Nhắc sau",
+          "escalation": "Chuyển cấp sau"
+        },
+        "title": "Tiêu đề",
+        "subject": "Tiêu đề email",
+        "graphExtraction": "Trích xuất đồ thị tri thức",
+        "instructions": "Hướng dẫn",
+        "knowledgeBaseBlock": "Cơ sở tri thức",
+        "credentialFormatMismatch": "Định dạng của thông tin xác thực này không được dùng ở đây."
+      },
+      "unknownParams": {
+        "title": "Thiết lập khác",
+        "add": "Thêm tham số",
+        "key": "Tên",
+        "type": "Kiểu",
+        "value": "Giá trị",
+        "delete": "Xóa tham số",
+        "editAll": "Sửa toàn bộ tham số dạng JSON",
+        "unsupportedOcr": "Bản dựng này không hỗ trợ ocrEnabled",
+        "invalidJson": "Giá trị JSON không hợp lệ"
+      },
+      "rawParams": {
+        "title": "JSON tham số gốc",
+        "apply": "Áp dụng",
+        "cancel": "Hủy",
+        "invalid": "Hãy nhập một đối tượng JSON."
+      },
+      "externalCall": {
+        "protocolMissing": "Thiếu giao thức.",
+        "treatedAs": "Đang xử lý như {protocol}.",
+        "setProtocol": "Đặt giao thức",
+        "stale": "Tham số của giao thức khác vẫn còn lưu và bộ kiểm tra sẽ từ chối.",
+        "removeIncompatible": "Xóa tham số không tương thích",
+        "editRaw": "Sửa JSON tham số gốc"
+      },
+      "fieldAdvanced": {
+        "labelVi": "Nhãn (VI)",
+        "labelEn": "Nhãn (EN)",
+        "maxLen": "Độ dài tối đa",
+        "format": "Định dạng",
+        "none": "Không",
+        "options": "Tùy chọn",
+        "optionLabel": "Nhãn",
+        "aliases": "Bí danh",
+        "refEntity": "Thực thể tham chiếu",
+        "addOption": "Thêm tùy chọn",
+        "removeOption": "Xóa tùy chọn"
+      },
+      "knowledge": {
+        "project": "Đưa bản ghi vào cơ sở tri thức",
+        "titleField": "Trường tiêu đề",
+        "fields": "Trường cần đưa vào",
+        "rbacWarning": "Đưa vào cơ sở tri thức yêu cầu quyền đọc cho chủ sở hữu tổ chức, quản trị viên không gian làm việc và thành viên."
+      },
+      "entityRbac": {
+        "title": "Phân quyền thực thể",
+        "hint": "Ghi đè phân quyền của ứng dụng cho bản ghi của thực thể này."
+      },
+      "rename": {
+        "entityTitle": "Tên thực thể",
+        "fieldTitle": "Tên trường",
+        "blockIdTitle": "Mã khối",
+        "invalidName": "Dùng chữ thường, chữ số và dấu gạch dưới; bắt đầu bằng chữ cái (tối đa 64).",
+        "duplicateName": "Tên này đã được dùng.",
+        "invalidBlockId": "Dùng chữ cái, chữ số và dấu gạch dưới; bắt đầu bằng chữ cái (tối đa 64)."
+      },
+      "rbac": {
+        "read": "Đọc",
+        "write": "Ghi",
+        "delete": "Xóa",
+        "approve": "Phê duyệt",
+        "submit": "Gửi duyệt",
+        "orgOwner": "Chủ sở hữu tổ chức",
+        "workspaceAdmin": "Quản trị viên không gian làm việc",
+        "member": "Thành viên",
+        "emptyWarning": "Không ai được cấp quyền này.",
+        "approvalWarning": "Vai trò phê duyệt của khối phê duyệt không nằm trong Approve."
+      },
+      "views": {
+        "registry": "Danh sách",
+        "form": "Biểu mẫu",
+        "timeline": "Dòng thời gian",
+        "report": "Báo cáo",
+        "assistant": "Trợ lý",
+        "invalid": "Không thể sửa màn hình này ở đây.",
+        "maxReached": "Tối đa 20 màn hình.",
+        "prefix": "Loại màn hình",
+        "target": "Đối tượng màn hình",
+        "prefixNew": "Loại màn hình (mới)",
+        "targetNew": "Đối tượng màn hình (mới)",
+        "moveUp": "Di chuyển lên",
+        "moveDown": "Di chuyển xuống"
+      },
+      "validation": {
+        "fieldError": "Giá trị không hợp lệ"
       }
     },
     "unknownEntity": "Không tìm thấy thực thể “{entity}”.",

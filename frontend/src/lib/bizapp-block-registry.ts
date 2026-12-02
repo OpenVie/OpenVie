@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import registry from "../../../contracts/bizapp/blocks.v1.json";
+import registry from "./bizapp/blocks.v1.json";
 
 export interface BizAppBlockDefinition {
   type: string;

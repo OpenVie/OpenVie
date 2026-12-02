@@ -464,7 +464,12 @@ export async function listBizAppCredentialsApi(
 
 export async function createBizAppCredentialApi(
   request: ApiRequest,
-  body: { name: string; format: "api_key" | "bearer" | "basic"; secret: string; user?: string },
+  body: {
+    name: string;
+    format: BizAppCredentialView["format"];
+    secret: string;
+    user?: string;
+  },
 ): Promise<BizAppCredentialView> {
   return readJsonOrThrow<BizAppCredentialView>(
     await request(`${getApiBase()}/bizapp-credentials`, {

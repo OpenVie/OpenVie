@@ -18,6 +18,7 @@ import { describe, expect, it, vi } from "vitest";
 import messages from "../../../../messages/en.json";
 import type { BizAppBlock, BizAppEntity } from "@/types";
 import { Inspector } from "./Inspector";
+import { issuesForNode, issueMessagesByParamPath } from "./validation-issues";
 
 function renderInspector(
   block: BizAppBlock,
@@ -31,6 +32,9 @@ function renderInspector(
         selectedNode={{ type: "block", data: block }}
         onUpdateEntity={vi.fn()}
         onUpdateBlock={onUpdateBlock}
+        onRenameEntity={vi.fn()}
+        onRenameField={vi.fn()}
+        onRenameBlock={vi.fn()}
         onDeleteNode={vi.fn()}
         onClose={vi.fn()}
         entities={entities}
@@ -205,5 +209,54 @@ describe("Report builder", () => {
         views: [expect.objectContaining({ groupBy: ["stage"], metrics: [expect.objectContaining({ fn: "count" })] })],
       }),
     }));
+  });
+});
+
+describe("Inspector validation issues", () => {
+  it("shows the issues that belong to the selected node", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <Inspector
+          selectedNode={{
+            type: "block",
+            data: { id: "mqtt1", type: "external_call", params: { protocol: "mqtt" } },
+          }}
+          onUpdateEntity={vi.fn()}
+          onUpdateBlock={vi.fn()}
+          onRenameEntity={vi.fn()}
+          onRenameField={vi.fn()}
+          onRenameBlock={vi.fn()}
+          onDeleteNode={vi.fn()}
+          onClose={vi.fn()}
+          entities={[]}
+          blocks={[]}
+          issues={[
+            { path: "blocks.mqtt1.params.brokerUrl", message: "brokerUrl is required" },
+            { path: "blocks.other.params.topic", message: "not mine" },
+          ]}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    // Once in the node-level list, once inline under the field.
+    expect(screen.getAllByText("brokerUrl is required")).toHaveLength(2);
+    expect(screen.queryByText("not mine")).not.toBeInTheDocument();
+  });
+
+  it("maps param issue paths to catalog paths", () => {
+    const messagesByPath = issueMessagesByParamPath([
+      { path: "blocks.mqtt1.params.sink.entity", message: "sink.entity is required" },
+      { path: "blocks.mqtt1.params.sink", message: "sink override" },
+      { path: "blocks.mqtt1.id", message: "id problem" },
+    ], "mqtt1");
+
+    expect(messagesByPath).toEqual({
+      "sink.entity": "sink.entity is required",
+      sink: "sink override",
+    });
+    expect(issuesForNode([{ path: "entities.requests", message: "x" }], {
+      type: "entity",
+      name: "requests",
+    })).toHaveLength(1);
   });
 });

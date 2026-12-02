@@ -316,6 +316,75 @@ class BizAppManifestValidatorTest {
                 exception.getMessage());
     }
 
+    private static Entity readings() {
+        return new Entity("readings", new Localized("Số đọc", "Readings"), List.of(
+                new Field("device_code", "string", true, 64, null, null),
+                new Field("temperature", "number", false, null, null, null),
+                new Field("humidity", "number", false, null, null, null),
+                new Field("reported_at", "date", false, null, null, null)),
+                Map.of());
+    }
+
+    /**
+     * The composer writes MQTT connectors without ever opening the JSON tab;
+     * this is the exact shape its form produces.
+     */
+    @Test
+    void acceptsComposerMqttConnectorManifest() {
+        Map<String, Object> mapping = new HashMap<>();
+        mapping.put("device_code", "/device");
+        mapping.put("temperature", "/data/temperature");
+        mapping.put("humidity", "/data/humidity");
+        mapping.put("reported_at", "/reported_at");
+
+        Map<String, Object> sink = new HashMap<>();
+        sink.put("type", "record");
+        sink.put("entity", "readings");
+        sink.put("mapping", mapping);
+        sink.put("dedupeKey", List.of("device_code", "reported_at"));
+
+        Map<String, Object> schedule = new HashMap<>();
+        schedule.put("every", "PT1M");
+        schedule.put("entity", "readings");
+        schedule.put("select", Map.of("device_code", "room-01"));
+        schedule.put("limit", 10);
+
+        Map<String, Object> params = new HashMap<>();
+        params.put("protocol", "mqtt");
+        params.put("brokerUrl", "tcp://localhost:1883");
+        params.put("topic", "openvie/demo/telemetry");
+        params.put("qos", 1);
+        params.put("maxMessages", 1);
+        params.put("credentialRef", "local-mqtt");
+        params.put("sink", sink);
+        params.put("schedule", schedule);
+        params.put("egress", Map.of("allowedHosts", List.of("localhost")));
+
+        Block mqtt = new Block("mqttBlockId", "external_call", params);
+        Manifest manifest = new Manifest("bizapp.v1", "telemetry",
+                new Localized("Đo đạc", "Telemetry"), 1, "activity", RBAC,
+                List.of(readings()), List.of(mqtt), null);
+
+        assertDoesNotThrow(() -> validator.validate(manifest));
+    }
+
+    @Test
+    void rejectsHttpConnectorThatOnlyCarriesMqttAddressing() {
+        Map<String, Object> params = new HashMap<>();
+        params.put("protocol", "http");
+        params.put("brokerUrl", "tcp://localhost:1883");
+        params.put("topic", "openvie/demo/telemetry");
+        Block wrong = new Block("mqttBlockId", "external_call", params);
+        Manifest manifest = new Manifest("bizapp.v1", "telemetry",
+                new Localized("Đo đạc", "Telemetry"), 1, "activity", RBAC,
+                List.of(readings()), List.of(wrong), null);
+
+        BadRequestException exception = assertThrows(BadRequestException.class,
+                () -> validator.validate(manifest));
+        assertTrue(exception.getMessage().contains("external_call (http) requires url"),
+                exception.getMessage());
+    }
+
     @Test
     void notifyRecordFieldMustExistOnTheHookingEntity() {
         Entity hooked = new Entity("leads", leads().label(), leads().fields(),

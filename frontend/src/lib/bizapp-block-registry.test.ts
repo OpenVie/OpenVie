@@ -51,5 +51,6 @@ describe("bizapp block registry", () => {
       bpmnTemplate: "processes/bizapp-single-approval.bpmn20.xml",
       candidateRole: "WORKSPACE_ADMIN",
     });
+    expect(blockDefaults("external_call")).toEqual({ protocol: "http" });
   });
 });

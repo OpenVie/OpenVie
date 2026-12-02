@@ -5,7 +5,6 @@
   "type": "object",
   "required": [],
   "properties": {
-    "graphExtraction": { "type": "boolean", "default": false },
-    "ocrEnabled": { "type": "boolean", "default": false }
+    "graphExtraction": { "type": "boolean", "default": false }
   }
 }

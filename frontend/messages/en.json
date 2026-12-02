@@ -120,7 +120,6 @@
       "saveFailed": "Could not save the draft.",
       "installFailed": "Could not install the app.",
       "templateNotFound": "Template not found.",
-      "rename": "Rename app",
       "renameTitle": "Rename app",
       "renameDescription": "The app kind and data stay the same; only the display name changes.",
       "nameVi": "Vietnamese name",
@@ -129,8 +128,6 @@
       "cancel": "Cancel",
       "entityProperties": "Entity Properties",
       "blockProperties": "Block Properties",
-      "advanced": "Advanced",
-      "internalId": "Internal ID",
       "delete": "Delete",
       "close": "Close",
       "entitiesTitle": "Entities ({count})",
@@ -271,7 +268,8 @@
           "retry": "Retry policy",
           "qos": "QoS",
           "maxMessages": "Maximum messages"
-        }
+        },
+        "customEvent": "Custom event name"
       },
       "json": {
         "title": "Canonical bizapp.v1 manifest JSON",
@@ -304,7 +302,6 @@
         "sort": "Sort",
         "addSort": "Add sort",
         "removeSort": "Remove sort",
-        "maximumRows": "Maximum rows",
         "advanced": "Advanced",
         "internalViewName": "Internal view name",
         "summaryText": "Summary of {entity}{group}.",
@@ -329,7 +326,12 @@
         "filterAtLeast": "at least",
         "filterLess": "less than",
         "filterAtMost": "at most",
-        "filterEmpty": "is empty"
+        "filterEmpty": "is empty",
+        "limit": "Report limit",
+        "engine": "Report engine",
+        "enginePostgres": "PostgreSQL (live records)",
+        "engineLakehouse": "Lakehouse (analytics)",
+        "metricAlias": "Metric alias"
       },
       "conversationalTab": "Conversational",
       "conversational": {
@@ -352,6 +354,180 @@
         "examplePlaceholder": "e.g. ai đang nghỉ",
         "maxExamples": "Maximum {max} examples per list.",
         "emptyExamples": "No examples yet."
+      },
+      "renameApp": "Rename app",
+      "settingsTab": "Settings",
+      "settings": {
+        "metadata": "App metadata",
+        "kind": "App kind",
+        "kindHint": "Lowercase letters, digits and hyphens; 2-32 characters.",
+        "version": "Version",
+        "icon": "Icon",
+        "storage": "Storage",
+        "storageHint": "This build stores BizApp records as JSONB. Typed storage is rejected by the validator.",
+        "rbac": "Access control",
+        "views": "App views",
+        "addView": "Add view",
+        "defaultViews": "Add default views",
+        "reportManaged": "Managed by the report builder",
+        "emptyViews": "No views yet. Add default views for every entity.",
+        "useDefault": "Use default",
+        "rbacWarning": "Approve is declared but the approval role is not in it; the validator rejects this manifest.",
+        "entityRbac": "Entity access control",
+        "entityRbacHint": "Leave empty to inherit the app capabilities for this entity.",
+        "schema": "Manifest schema"
+      },
+      "params": {
+        "groups": {
+          "connection": "Connection",
+          "auth": "Authentication",
+          "request": "Request",
+          "sink": "Result",
+          "schedule": "Polling schedule",
+          "advanced": "Advanced",
+          "sla": "SLA",
+          "message": "Message",
+          "knowledge": "Knowledge",
+          "assistant": "Assistant"
+        },
+        "protocol": "Protocol",
+        "url": "API URL",
+        "method": "HTTP method",
+        "brokerUrl": "Broker URL",
+        "topic": "Topic",
+        "qos": "QoS",
+        "maxMessages": "Max messages",
+        "credentialRef": "Credential",
+        "bodyTemplate": "Body template",
+        "responseMap": "Response mapping",
+        "sink": {
+          "type": "Result type",
+          "entity": "Target entity",
+          "mapping": "Field mapping",
+          "dedupeKey": "Deduplication key"
+        },
+        "schedule": {
+          "every": "Poll every",
+          "entity": "Entity to poll",
+          "select": "Record selection",
+          "limit": "Maximum records"
+        },
+        "timeout": {
+          "connectMs": "Connect timeout (ms)",
+          "readMs": "Read timeout (ms)"
+        },
+        "retry": {
+          "maxAttempts": "Maximum attempts",
+          "backoff": "Backoff"
+        },
+        "egress": {
+          "allowedHosts": "Allowed hosts"
+        },
+        "auth": {
+          "type": "Auth type",
+          "header": "Signature header",
+          "timestampHeader": "Timestamp header",
+          "secretRef": "Signing secret",
+          "tokenUrl": "Token URL",
+          "scope": "Scope",
+          "credentialRef": "OAuth2 credential"
+        },
+        "sla": {
+          "reminder": "Reminder after",
+          "escalation": "Escalate after"
+        },
+        "title": "Title",
+        "subject": "Email subject",
+        "graphExtraction": "Extract a knowledge graph",
+        "instructions": "Instructions",
+        "knowledgeBaseBlock": "Knowledge base",
+        "credentialFormatMismatch": "This credential's format is not used here."
+      },
+      "unknownParams": {
+        "title": "Other settings",
+        "add": "Add parameter",
+        "key": "Name",
+        "type": "Type",
+        "value": "Value",
+        "delete": "Delete parameter",
+        "editAll": "Edit all params as JSON",
+        "unsupportedOcr": "ocrEnabled is not supported by this build",
+        "invalidJson": "Invalid JSON value"
+      },
+      "rawParams": {
+        "title": "Raw params JSON",
+        "apply": "Apply",
+        "cancel": "Cancel",
+        "invalid": "Enter a JSON object."
+      },
+      "externalCall": {
+        "protocolMissing": "Protocol missing.",
+        "treatedAs": "Treated as {protocol}.",
+        "setProtocol": "Set protocol",
+        "stale": "Params for the other protocol are still stored and the validator rejects them.",
+        "removeIncompatible": "Remove incompatible params",
+        "editRaw": "Edit raw params JSON"
+      },
+      "fieldAdvanced": {
+        "labelVi": "Label (VI)",
+        "labelEn": "Label (EN)",
+        "maxLen": "Maximum length",
+        "format": "Format",
+        "none": "None",
+        "options": "Options",
+        "optionLabel": "Label",
+        "aliases": "Aliases",
+        "refEntity": "Referenced entity",
+        "addOption": "Add option",
+        "removeOption": "Remove option"
+      },
+      "knowledge": {
+        "project": "Project records into the knowledge base",
+        "titleField": "Title field",
+        "fields": "Fields to project",
+        "rbacWarning": "Knowledge projection requires read access for the organization owner, workspace admin and member."
+      },
+      "entityRbac": {
+        "title": "Entity access control",
+        "hint": "Overrides the app capabilities for records of this entity."
+      },
+      "rename": {
+        "entityTitle": "Entity name",
+        "fieldTitle": "Field name",
+        "blockIdTitle": "Block ID",
+        "invalidName": "Use lowercase letters, digits and underscores; start with a letter (max 64).",
+        "duplicateName": "That name is already used.",
+        "invalidBlockId": "Use letters, digits and underscores; start with a letter (max 64)."
+      },
+      "rbac": {
+        "read": "Read",
+        "write": "Write",
+        "delete": "Delete",
+        "approve": "Approve",
+        "submit": "Submit",
+        "orgOwner": "Organization owner",
+        "workspaceAdmin": "Workspace admin",
+        "member": "Member",
+        "emptyWarning": "This capability is granted to nobody.",
+        "approvalWarning": "The approval block's approver role is not listed in Approve."
+      },
+      "views": {
+        "registry": "Registry",
+        "form": "Form",
+        "timeline": "Timeline",
+        "report": "Report",
+        "assistant": "Assistant",
+        "invalid": "This view cannot be edited here.",
+        "maxReached": "Maximum 20 views.",
+        "prefix": "View type",
+        "target": "View target",
+        "prefixNew": "View type (new)",
+        "targetNew": "View target (new)",
+        "moveUp": "Move up",
+        "moveDown": "Move down"
+      },
+      "validation": {
+        "fieldError": "Invalid value"
       }
     },
     "unknownEntity": "Unknown entity “{entity}”.",

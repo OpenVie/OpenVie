@@ -47,5 +47,7 @@ class BizAppBlockRegistryTest {
                 registry.get("approval_workitem").defaults().get("candidateRole"));
         assertEquals(2, ((java.util.List<?>) registry.get("webhook_out")
                 .defaults().get("events")).size());
+        assertEquals(java.util.Map.of("protocol", "http"),
+                registry.get("external_call").defaults());
     }
 }
