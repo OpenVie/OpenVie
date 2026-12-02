@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.2.0] — 2026-12-02
+
+### Added
+- **Composer settings tab**: edit app identity, version, icon, app-level RBAC and runtime tabs without the JSON editor. Adding a view validates its prefix/target, prevents duplicates, caps the tab list at 20, reorders/removes/defaults tabs, keeps report tabs in sync, and warns when `approve` does not grant the approval block's `candidateRole`.
+- **Dedicated entity and block inspectors**: the entity inspector now edits localized labels, types, required/PII, `maxLen`/`format`, enum options with `optionLabels` and aliases, `ref` targets, knowledge projection and entity RBAC. The block inspector covers approval presets and SLA, notify recipients/subject, custom webhook events, knowledge-base graph extraction, report views and external-call params; unknown or deep params remain editable through typed controls or raw JSON.
+- **Typed block-parameter authoring**: the external-call editor switches between HTTP and MQTT, shows only the active protocol's fields, removes incompatible leftovers, suggests credentials by format, and edits sink mapping/dedupe key, schedule, timeout, retry and egress without opening the JSON tab.
+- **Reference-safe renames**: renaming an entity, field or block rewrites the references the validator resolves by name — `ref` fields, report views, knowledge projection, notify recipients/templates, sink mappings, schedule selections, body templates, hooks, UI views/layout, assistant knowledge links and, for field renames, `{field}` placeholders in conversational examples.
+- **Six bundled BizApps**: leave request, expense claim, asset register, purchase request, vendor register and internal service desk, each with RBAC, conversational actions, declarative reports and knowledge projection where appropriate.
+- **Composer coverage**: component tests cover the settings panel, entity/block inspectors, typed param widgets, views editor and report builder; end-to-end tests cover MQTT authoring, settings/RBAC, advanced field options and inspector persistence across undo/redo.
+
+### Changed
+- **External Call contract and palette**: the block schema now declares the MQTT addressing and the full connector param surface (`auth`, `sink`, `schedule`, `timeout`, `retry`, `egress`) the backend already accepts, adds `HEAD`, and defaults new blocks to `protocol: http`.
+- **Credential picker**: recognizes `oauth2`, `mqtt` and `hmac` credential formats (not just API key/bearer/basic) and shows a hint when the selected credential's format does not match the field.
+- **Block registry parity**: the web app now imports a local copy of `blocks.v1.json`, guarded by `bizapp-blocks-parity.test.ts`, so the Next build no longer reaches outside the app root and the copy cannot drift from `contracts/bizapp/blocks.v1.json`.
+- **Report builder**: views now edit the report limit, engine and metric aliases; renaming an alias moves every `orderBy.by` that referenced the old alias in the same edit.
+- **Composer ergonomics**: the inspector stays open across undo/redo and re-resolves the selected node after the manifest is replaced; narrow screens scroll the palette/canvas/inspector horizontally instead of clipping the inspector.
+- **Navigation**: removed the unused `beta` badge from Apps and Marketplace, matching the rest of the sidebar.
+
+### Removed
+- **Unsupported `ocrEnabled` knowledge-base param**: the contract and composer no longer advertise it; the block inspector warns when a stored manifest still carries it and offers a delete action.
+
+### Fixed
+- **Renames no longer leave dangling references**: entity/field renames update report views, knowledge fields, sink/schedule mappings and notify templates; field renames also update conversational placeholders; block renames update hooks, layout, assistant links and knowledge links.
+- **External-call protocol switches no longer keep the other protocol's address keys**, which the validator rejects.
+- **Report alias renames no longer orphan `orderBy` entries**.
+
 ## [v1.1.1] — 2026-11-29
 
 ### Fixed
