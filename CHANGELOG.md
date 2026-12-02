@@ -32,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Report alias renames no longer orphan `orderBy` entries**.
 
 ### Docs
-- **Swagger/OpenAPI coverage**: added the missing bearer requirement to the draft, lakehouse and tenant controllers; documented every generated query/path/header parameter with descriptions and examples; added common `400/401/403/429/500` responses backed by the `ErrorResponse` and `ChatErrorResponse` schemas; declared binary document download/media content and JSON/SSE chat response content; documented the auth, invitation, workspace, tenant and draft DTOs; and documented API-key (`ovk_...`) authentication in the security scheme. A generated-document test pins the shared parameters, security requirements, schemas and media types.
+- **Swagger/OpenAPI coverage**: added the missing bearer requirement to the draft, lakehouse and tenant controllers; documented every generated query/path/header parameter with descriptions and examples; added common `400/401/403/429/500` responses backed by the `ErrorResponse` and `ChatErrorResponse` schemas; declared binary document download/media content and JSON/SSE chat response content; documented the auth, invitation, workspace, tenant and draft DTOs; and documented API-key (`ovk_...`) authentication in the security scheme. A generated-document test pins the shared parameters, security requirements, schemas, media types and tag order, with BizApp sections ahead of Documents.
 
 ## [v1.1.1] — 2026-11-29
 

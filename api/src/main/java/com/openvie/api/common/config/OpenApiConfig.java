@@ -31,6 +31,7 @@ import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
+import io.swagger.v3.oas.models.tags.Tag;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.beans.factory.annotation.Value;
@@ -38,6 +39,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -182,6 +185,7 @@ public class OpenApiConfig {
     public OpenApiCustomizer documentationCustomizer() {
         return openApi -> {
             ensureErrorSchemas(openApi);
+            reorderTags(openApi);
             if (openApi.getPaths() == null) {
                 return;
             }
@@ -192,6 +196,28 @@ public class OpenApiConfig {
                         addLakehouseContent(path, operation);
                     }));
         };
+    }
+
+    /** BizApp sections are the product's primary data surface; keep them ahead of Documents. */
+    private void reorderTags(OpenAPI openApi) {
+        if (openApi.getTags() == null || openApi.getTags().isEmpty()) {
+            return;
+        }
+        List<Tag> bizApps = new ArrayList<>();
+        List<Tag> rest = new ArrayList<>();
+        for (Tag tag : openApi.getTags()) {
+            String name = tag.getName();
+            if (name != null && name.startsWith("BizApp")) {
+                bizApps.add(tag);
+            } else {
+                rest.add(tag);
+            }
+        }
+        bizApps.sort(Comparator.comparingInt(tag -> "BizApps".equals(tag.getName()) ? 0 : 1));
+        List<Tag> ordered = new ArrayList<>(bizApps.size() + rest.size());
+        ordered.addAll(bizApps);
+        ordered.addAll(rest);
+        openApi.setTags(ordered);
     }
 
     private void ensureErrorSchemas(OpenAPI openApi) {

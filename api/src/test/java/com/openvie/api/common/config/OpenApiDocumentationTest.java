@@ -67,6 +67,16 @@ class OpenApiDocumentationTest {
         assertTrue(doc.at("/paths/~1api~1v1~1bizapps~1drafts/get/security/0").has("bearerAuth"));
         assertTrue(doc.at("/components/schemas").has("ErrorResponse"));
         assertTrue(doc.at("/components/schemas").has("ChatErrorResponse"));
+        assertTrue(indexOfTag(doc.at("/tags"), "BizApps") < indexOfTag(doc.at("/tags"), "Documents"));
+    }
+
+    private int indexOfTag(JsonNode tags, String name) {
+        for (int i = 0; i < tags.size(); i++) {
+            if (name.equals(tags.get(i).path("name").asText())) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private JsonNode findParameter(JsonNode parameters, String name) {
