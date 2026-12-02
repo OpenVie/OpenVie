@@ -1,0 +1,404 @@
+{
+  "envelope": "openvie.template.v1",
+  "meta": {
+    "author": "LinkedNodeDigital",
+    "license": "Apache-2.0",
+    "source": "bundled",
+    "sha256": "7176cfd5ce6e891d46b760ea4cdb5c24941d9b2e7b8a0e0425a1ee6b014e32dd",
+    "generator": "human",
+    "model": null,
+    "changes": []
+  },
+  "manifest": {
+    "schema": "bizapp.v1",
+    "kind": "service-desk",
+    "name": {
+      "vi": "Yêu cầu hỗ trợ nội bộ",
+      "en": "Internal Service Desk"
+    },
+    "version": 1,
+    "icon": "life-buoy",
+    "storage": "jsonb",
+    "rbac": {
+      "read": [
+        "ORG_OWNER",
+        "WORKSPACE_ADMIN",
+        "MEMBER"
+      ],
+      "write": [
+        "WORKSPACE_ADMIN",
+        "MEMBER"
+      ],
+      "delete": [
+        "WORKSPACE_ADMIN"
+      ]
+    },
+    "conversational": {
+      "triggers": [
+        "yêu cầu hỗ trợ",
+        "sự cố",
+        "báo hỏng",
+        "helpdesk",
+        "IT support",
+        "ticket nội bộ"
+      ],
+      "description": "Yêu cầu hỗ trợ nội bộ cho IT, hành chính, nhân sự và cơ sở vật chất",
+      "actions": {
+        "query": [
+          "yêu cầu hỗ trợ nào đang mở",
+          "sự cố IT đang xử lý",
+          "yêu cầu hỗ trợ của {requester_name}"
+        ],
+        "detail": [
+          "yêu cầu hỗ trợ có những trường gì"
+        ],
+        "create": [
+          "tạo yêu cầu hỗ trợ IT cho {requester_name}",
+          "báo hỏng thiết bị tại {location}"
+        ],
+        "update": [
+          "cập nhật trạng thái yêu cầu của {requester_name}",
+          "đổi người xử lý yêu cầu {subject}"
+        ],
+        "archive": [
+          "đóng yêu cầu hỗ trợ {subject}"
+        ]
+      }
+    },
+    "entities": [
+      {
+        "name": "support_requests",
+        "label": {
+          "vi": "Yêu cầu hỗ trợ",
+          "en": "Support requests"
+        },
+        "fields": [
+          {
+            "name": "subject",
+            "type": "string",
+            "required": true,
+            "maxLen": 200,
+            "label": {
+              "vi": "Tiêu đề",
+              "en": "Subject"
+            }
+          },
+          {
+            "name": "category",
+            "type": "enum",
+            "required": true,
+            "options": [
+              "IT",
+              "Cơ sở vật chất",
+              "Hành chính",
+              "Nhân sự",
+              "Khác"
+            ],
+            "optionLabels": {
+              "IT": {
+                "label": "IT",
+                "aliases": [
+                  "máy tính",
+                  "tài khoản",
+                  "network"
+                ]
+              },
+              "Cơ sở vật chất": {
+                "label": "Cơ sở vật chất",
+                "aliases": [
+                  "facilities",
+                  "báo hỏng",
+                  "điện nước"
+                ]
+              },
+              "Hành chính": {
+                "label": "Hành chính",
+                "aliases": [
+                  "admin",
+                  "văn phòng phẩm"
+                ]
+              },
+              "Nhân sự": {
+                "label": "Nhân sự",
+                "aliases": [
+                  "hr",
+                  "nhân sự"
+                ]
+              },
+              "Khác": {
+                "label": "Khác",
+                "aliases": [
+                  "other"
+                ]
+              }
+            },
+            "label": {
+              "vi": "Nhóm yêu cầu",
+              "en": "Category"
+            }
+          },
+          {
+            "name": "priority",
+            "type": "enum",
+            "required": true,
+            "options": [
+              "Thấp",
+              "Bình thường",
+              "Cao",
+              "Khẩn cấp"
+            ],
+            "optionLabels": {
+              "Thấp": {
+                "label": "Thấp",
+                "aliases": [
+                  "low"
+                ]
+              },
+              "Bình thường": {
+                "label": "Bình thường",
+                "aliases": [
+                  "normal",
+                  "medium"
+                ]
+              },
+              "Cao": {
+                "label": "Cao",
+                "aliases": [
+                  "high"
+                ]
+              },
+              "Khẩn cấp": {
+                "label": "Khẩn cấp",
+                "aliases": [
+                  "urgent",
+                  "critical"
+                ]
+              }
+            },
+            "label": {
+              "vi": "Mức ưu tiên",
+              "en": "Priority"
+            }
+          },
+          {
+            "name": "status",
+            "type": "enum",
+            "required": true,
+            "options": [
+              "Mới",
+              "Đang xử lý",
+              "Chờ phản hồi",
+              "Đã xử lý",
+              "Đã đóng"
+            ],
+            "optionLabels": {
+              "Mới": {
+                "label": "Mới",
+                "aliases": [
+                  "new",
+                  "open"
+                ]
+              },
+              "Đang xử lý": {
+                "label": "Đang xử lý",
+                "aliases": [
+                  "in progress",
+                  "processing"
+                ]
+              },
+              "Chờ phản hồi": {
+                "label": "Chờ phản hồi",
+                "aliases": [
+                  "waiting",
+                  "pending"
+                ]
+              },
+              "Đã xử lý": {
+                "label": "Đã xử lý",
+                "aliases": [
+                  "resolved",
+                  "done"
+                ]
+              },
+              "Đã đóng": {
+                "label": "Đã đóng",
+                "aliases": [
+                  "closed"
+                ]
+              }
+            },
+            "label": {
+              "vi": "Trạng thái",
+              "en": "Status"
+            }
+          },
+          {
+            "name": "requester_name",
+            "type": "string",
+            "maxLen": 200,
+            "label": {
+              "vi": "Người yêu cầu",
+              "en": "Requester"
+            }
+          },
+          {
+            "name": "requester_email",
+            "type": "string",
+            "format": "email",
+            "maxLen": 200,
+            "pii": true,
+            "label": {
+              "vi": "Email người yêu cầu",
+              "en": "Requester email"
+            }
+          },
+          {
+            "name": "assignee_email",
+            "type": "string",
+            "format": "email",
+            "maxLen": 200,
+            "pii": true,
+            "label": {
+              "vi": "Email người xử lý",
+              "en": "Assignee email"
+            }
+          },
+          {
+            "name": "location",
+            "type": "string",
+            "maxLen": 200,
+            "label": {
+              "vi": "Vị trí",
+              "en": "Location"
+            }
+          },
+          {
+            "name": "due_date",
+            "type": "date",
+            "label": {
+              "vi": "Hạn xử lý",
+              "en": "Due date"
+            }
+          },
+          {
+            "name": "description",
+            "type": "string",
+            "maxLen": 2000,
+            "label": {
+              "vi": "Mô tả",
+              "en": "Description"
+            }
+          },
+          {
+            "name": "resolution",
+            "type": "string",
+            "maxLen": 1000,
+            "label": {
+              "vi": "Cách xử lý",
+              "en": "Resolution"
+            }
+          }
+        ],
+        "hooks": {
+          "onCreate": [
+            "notifyAssignee"
+          ]
+        }
+      }
+    ],
+    "blocks": [
+      {
+        "id": "notifyAssignee",
+        "type": "notify",
+        "params": {
+          "to": [
+            "creator",
+            "record.assignee_email"
+          ],
+          "title": "Yêu cầu hỗ trợ mới",
+          "subject": "OpenVie — {{record.subject}}"
+        }
+      },
+      {
+        "id": "supportReport",
+        "type": "report",
+        "params": {
+          "views": [
+            {
+              "name": "requests_by_status",
+              "entity": "support_requests",
+              "groupBy": [
+                "status"
+              ],
+              "metrics": [
+                {
+                  "fn": "count",
+                  "as": "total"
+                }
+              ],
+              "orderBy": [
+                {
+                  "by": "total",
+                  "dir": "desc"
+                }
+              ],
+              "limit": 100,
+              "engine": "postgres"
+            },
+            {
+              "name": "requests_by_category",
+              "entity": "support_requests",
+              "groupBy": [
+                "category"
+              ],
+              "metrics": [
+                {
+                  "fn": "count",
+                  "as": "total"
+                }
+              ],
+              "orderBy": [
+                {
+                  "by": "total",
+                  "dir": "desc"
+                }
+              ],
+              "limit": 100,
+              "engine": "postgres"
+            },
+            {
+              "name": "requests_by_priority",
+              "entity": "support_requests",
+              "groupBy": [
+                "priority"
+              ],
+              "metrics": [
+                {
+                  "fn": "count",
+                  "as": "total"
+                }
+              ],
+              "orderBy": [
+                {
+                  "by": "total",
+                  "dir": "desc"
+                }
+              ],
+              "limit": 100,
+              "engine": "postgres"
+            }
+          ]
+        }
+      }
+    ],
+    "ui": {
+      "views": [
+        "registry:support_requests",
+        "form:support_requests",
+        "timeline:support_requests",
+        "report:requests_by_status",
+        "report:requests_by_category"
+      ]
+    }
+  }
+}

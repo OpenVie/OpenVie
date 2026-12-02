@@ -1,0 +1,358 @@
+{
+  "envelope": "openvie.template.v1",
+  "meta": {
+    "author": "LinkedNodeDigital",
+    "license": "Apache-2.0",
+    "source": "bundled",
+    "sha256": "42b5336ea86d607fe06ab36ff1751ba44db59e230544b0384f336891ba7ef5ca",
+    "generator": "human",
+    "model": null,
+    "changes": []
+  },
+  "manifest": {
+    "schema": "bizapp.v1",
+    "kind": "asset-register",
+    "name": {
+      "vi": "Sổ quản lý tài sản",
+      "en": "Asset Register"
+    },
+    "version": 1,
+    "icon": "archive",
+    "storage": "jsonb",
+    "rbac": {
+      "read": [
+        "ORG_OWNER",
+        "WORKSPACE_ADMIN",
+        "MEMBER"
+      ],
+      "write": [
+        "WORKSPACE_ADMIN",
+        "MEMBER"
+      ],
+      "delete": [
+        "WORKSPACE_ADMIN"
+      ]
+    },
+    "conversational": {
+      "triggers": [
+        "sổ tài sản",
+        "quản lý tài sản",
+        "thiết bị",
+        "laptop",
+        "asset register"
+      ],
+      "description": "Sổ theo dõi tài sản, thiết bị và người đang sử dụng",
+      "actions": {
+        "query": [
+          "ai đang giữ {asset_name}",
+          "tài sản nào đang trong kho",
+          "danh sách thiết bị của phòng {department}"
+        ],
+        "detail": [
+          "sổ tài sản có những trường gì"
+        ],
+        "create": [
+          "thêm tài sản {asset_name} mã {asset_code}",
+          "tạo tài sản mới cho phòng {department}"
+        ],
+        "update": [
+          "chuyển {asset_name} cho {assigned_to}",
+          "cập nhật trạng thái của {asset_name}"
+        ],
+        "archive": [
+          "thanh lý tài sản {asset_name}"
+        ]
+      }
+    },
+    "entities": [
+      {
+        "name": "assets",
+        "label": {
+          "vi": "Tài sản",
+          "en": "Assets"
+        },
+        "fields": [
+          {
+            "name": "asset_name",
+            "type": "string",
+            "required": true,
+            "maxLen": 200,
+            "label": {
+              "vi": "Tên tài sản",
+              "en": "Asset name"
+            }
+          },
+          {
+            "name": "asset_code",
+            "type": "string",
+            "required": true,
+            "maxLen": 100,
+            "label": {
+              "vi": "Mã tài sản",
+              "en": "Asset code"
+            }
+          },
+          {
+            "name": "status",
+            "type": "enum",
+            "required": true,
+            "options": [
+              "Đang dùng",
+              "Trong kho",
+              "Đang sửa",
+              "Đã thanh lý"
+            ],
+            "optionLabels": {
+              "Đang dùng": {
+                "label": "Đang dùng",
+                "aliases": [
+                  "in use",
+                  "đang sử dụng"
+                ]
+              },
+              "Trong kho": {
+                "label": "Trong kho",
+                "aliases": [
+                  "in stock",
+                  "trong kho"
+                ]
+              },
+              "Đang sửa": {
+                "label": "Đang sửa",
+                "aliases": [
+                  "repairing",
+                  "đang sửa chữa"
+                ]
+              },
+              "Đã thanh lý": {
+                "label": "Đã thanh lý",
+                "aliases": [
+                  "retired",
+                  "thanh lý"
+                ]
+              }
+            },
+            "label": {
+              "vi": "Trạng thái",
+              "en": "Status"
+            }
+          },
+          {
+            "name": "assigned_to",
+            "type": "string",
+            "maxLen": 200,
+            "label": {
+              "vi": "Người sử dụng",
+              "en": "Assigned to"
+            }
+          },
+          {
+            "name": "category",
+            "type": "enum",
+            "options": [
+              "Máy tính",
+              "Điện thoại",
+              "Thiết bị văn phòng",
+              "Nội thất",
+              "Khác"
+            ],
+            "optionLabels": {
+              "Máy tính": {
+                "label": "Máy tính",
+                "aliases": [
+                  "laptop",
+                  "computer",
+                  "máy tính"
+                ]
+              },
+              "Điện thoại": {
+                "label": "Điện thoại",
+                "aliases": [
+                  "phone",
+                  "điện thoại"
+                ]
+              },
+              "Thiết bị văn phòng": {
+                "label": "Thiết bị văn phòng",
+                "aliases": [
+                  "office equipment"
+                ]
+              },
+              "Nội thất": {
+                "label": "Nội thất",
+                "aliases": [
+                  "furniture"
+                ]
+              },
+              "Khác": {
+                "label": "Khác",
+                "aliases": [
+                  "other"
+                ]
+              }
+            },
+            "label": {
+              "vi": "Nhóm tài sản",
+              "en": "Category"
+            }
+          },
+          {
+            "name": "department",
+            "type": "string",
+            "maxLen": 100,
+            "label": {
+              "vi": "Phòng ban",
+              "en": "Department"
+            }
+          },
+          {
+            "name": "serial_number",
+            "type": "string",
+            "maxLen": 100,
+            "label": {
+              "vi": "Số serial",
+              "en": "Serial number"
+            }
+          },
+          {
+            "name": "purchase_date",
+            "type": "date",
+            "label": {
+              "vi": "Ngày mua",
+              "en": "Purchase date"
+            }
+          },
+          {
+            "name": "warranty_until",
+            "type": "date",
+            "label": {
+              "vi": "Bảo hành đến",
+              "en": "Warranty until"
+            }
+          },
+          {
+            "name": "value",
+            "type": "number",
+            "label": {
+              "vi": "Nguyên giá",
+              "en": "Value"
+            }
+          },
+          {
+            "name": "location",
+            "type": "string",
+            "maxLen": 200,
+            "label": {
+              "vi": "Vị trí",
+              "en": "Location"
+            }
+          },
+          {
+            "name": "notes",
+            "type": "string",
+            "maxLen": 1000,
+            "label": {
+              "vi": "Ghi chú",
+              "en": "Notes"
+            }
+          }
+        ],
+        "knowledge": {
+          "project": true,
+          "titleField": "asset_name",
+          "fields": [
+            "asset_name",
+            "asset_code",
+            "status",
+            "assigned_to",
+            "category",
+            "department",
+            "location"
+          ]
+        }
+      }
+    ],
+    "blocks": [
+      {
+        "id": "assetReport",
+        "type": "report",
+        "params": {
+          "views": [
+            {
+              "name": "assets_by_status",
+              "entity": "assets",
+              "groupBy": [
+                "status"
+              ],
+              "metrics": [
+                {
+                  "fn": "count",
+                  "as": "total"
+                }
+              ],
+              "orderBy": [
+                {
+                  "by": "total",
+                  "dir": "desc"
+                }
+              ],
+              "limit": 100,
+              "engine": "postgres"
+            },
+            {
+              "name": "assets_by_category",
+              "entity": "assets",
+              "groupBy": [
+                "category"
+              ],
+              "metrics": [
+                {
+                  "fn": "count",
+                  "as": "total"
+                }
+              ],
+              "orderBy": [
+                {
+                  "by": "total",
+                  "dir": "desc"
+                }
+              ],
+              "limit": 100,
+              "engine": "postgres"
+            },
+            {
+              "name": "asset_value_by_department",
+              "entity": "assets",
+              "groupBy": [
+                "department"
+              ],
+              "metrics": [
+                {
+                  "fn": "sum",
+                  "field": "value",
+                  "as": "total_value"
+                }
+              ],
+              "orderBy": [
+                {
+                  "by": "total_value",
+                  "dir": "desc"
+                }
+              ],
+              "limit": 100,
+              "engine": "postgres"
+            }
+          ]
+        }
+      }
+    ],
+    "ui": {
+      "views": [
+        "registry:assets",
+        "form:assets",
+        "report:assets_by_status",
+        "report:assets_by_category"
+      ]
+    }
+  }
+}

@@ -1,0 +1,367 @@
+{
+  "envelope": "openvie.template.v1",
+  "meta": {
+    "author": "LinkedNodeDigital",
+    "license": "Apache-2.0",
+    "source": "bundled",
+    "sha256": "ad8ba48e249d1acf53ff9baaf5aa6f997d6f1f4983147c051da12c89069b4d4f",
+    "generator": "human",
+    "model": null,
+    "changes": []
+  },
+  "manifest": {
+    "schema": "bizapp.v1",
+    "kind": "expense-claim",
+    "name": {
+      "vi": "Đề nghị thanh toán/hoàn ứng",
+      "en": "Expense Claim"
+    },
+    "version": 1,
+    "icon": "briefcase",
+    "storage": "jsonb",
+    "rbac": {
+      "read": [
+        "ORG_OWNER",
+        "WORKSPACE_ADMIN",
+        "MEMBER"
+      ],
+      "write": [
+        "WORKSPACE_ADMIN",
+        "MEMBER"
+      ],
+      "delete": [
+        "WORKSPACE_ADMIN"
+      ],
+      "approve": [
+        "WORKSPACE_ADMIN"
+      ],
+      "submit": [
+        "WORKSPACE_ADMIN",
+        "MEMBER"
+      ]
+    },
+    "conversational": {
+      "triggers": [
+        "đề nghị thanh toán",
+        "hoàn ứng",
+        "công tác phí",
+        "expense claim",
+        "reimbursement"
+      ],
+      "description": "Đề nghị thanh toán, hoàn ứng và công tác phí có bước duyệt",
+      "actions": {
+        "query": [
+          "đề nghị thanh toán nào chưa thanh toán",
+          "tổng tiền hoàn ứng theo loại",
+          "đề nghị thanh toán của {payee}"
+        ],
+        "detail": [
+          "đề nghị thanh toán có những trường gì"
+        ],
+        "create": [
+          "tạo đề nghị thanh toán {amount} cho {payee}",
+          "tạo đề nghị hoàn ứng công tác phí"
+        ],
+        "update": [
+          "cập nhật số tiền đề nghị thanh toán của {payee}",
+          "đổi trạng thái thanh toán của {payee}"
+        ],
+        "archive": [
+          "hủy đề nghị thanh toán của {payee}"
+        ],
+        "submit": [
+          "gửi duyệt đề nghị thanh toán của {payee}"
+        ]
+      }
+    },
+    "entities": [
+      {
+        "name": "expense_claims",
+        "label": {
+          "vi": "Đề nghị thanh toán",
+          "en": "Expense claims"
+        },
+        "fields": [
+          {
+            "name": "title",
+            "type": "string",
+            "required": true,
+            "maxLen": 200,
+            "label": {
+              "vi": "Nội dung chi",
+              "en": "Title"
+            }
+          },
+          {
+            "name": "amount",
+            "type": "number",
+            "required": true,
+            "label": {
+              "vi": "Số tiền",
+              "en": "Amount"
+            }
+          },
+          {
+            "name": "currency",
+            "type": "enum",
+            "required": true,
+            "options": [
+              "VND",
+              "USD",
+              "EUR"
+            ],
+            "optionLabels": {
+              "VND": {
+                "label": "VND",
+                "aliases": [
+                  "đồng",
+                  "vnd"
+                ]
+              },
+              "USD": {
+                "label": "USD",
+                "aliases": [
+                  "đô la",
+                  "usd"
+                ]
+              },
+              "EUR": {
+                "label": "EUR",
+                "aliases": [
+                  "euro",
+                  "eur"
+                ]
+              }
+            },
+            "label": {
+              "vi": "Loại tiền",
+              "en": "Currency"
+            }
+          },
+          {
+            "name": "category",
+            "type": "enum",
+            "required": true,
+            "options": [
+              "Hoàn ứng",
+              "Trả nhà cung cấp",
+              "Tạm ứng",
+              "Công tác phí",
+              "Khác"
+            ],
+            "optionLabels": {
+              "Hoàn ứng": {
+                "label": "Hoàn ứng",
+                "aliases": [
+                  "reimbursement",
+                  "hoàn tiền"
+                ]
+              },
+              "Trả nhà cung cấp": {
+                "label": "Trả nhà cung cấp",
+                "aliases": [
+                  "thanh toán nhà cung cấp",
+                  "supplier payment"
+                ]
+              },
+              "Tạm ứng": {
+                "label": "Tạm ứng",
+                "aliases": [
+                  "advance",
+                  "ứng tiền"
+                ]
+              },
+              "Công tác phí": {
+                "label": "Công tác phí",
+                "aliases": [
+                  "travel expense",
+                  "đi công tác"
+                ]
+              },
+              "Khác": {
+                "label": "Khác",
+                "aliases": [
+                  "other"
+                ]
+              }
+            },
+            "label": {
+              "vi": "Loại chi",
+              "en": "Category"
+            }
+          },
+          {
+            "name": "expense_date",
+            "type": "date",
+            "required": true,
+            "label": {
+              "vi": "Ngày chi",
+              "en": "Expense date"
+            }
+          },
+          {
+            "name": "payee",
+            "type": "string",
+            "maxLen": 200,
+            "label": {
+              "vi": "Người nhận/Nhà cung cấp",
+              "en": "Payee"
+            }
+          },
+          {
+            "name": "department",
+            "type": "string",
+            "maxLen": 100,
+            "label": {
+              "vi": "Phòng ban",
+              "en": "Department"
+            }
+          },
+          {
+            "name": "invoice_ref",
+            "type": "string",
+            "maxLen": 100,
+            "label": {
+              "vi": "Số hóa đơn/chứng từ",
+              "en": "Invoice reference"
+            }
+          },
+          {
+            "name": "payment_status",
+            "type": "enum",
+            "options": [
+              "Chưa thanh toán",
+              "Đã thanh toán"
+            ],
+            "optionLabels": {
+              "Chưa thanh toán": {
+                "label": "Chưa thanh toán",
+                "aliases": [
+                  "unpaid",
+                  "pending payment"
+                ]
+              },
+              "Đã thanh toán": {
+                "label": "Đã thanh toán",
+                "aliases": [
+                  "paid"
+                ]
+              }
+            },
+            "label": {
+              "vi": "Trạng thái thanh toán",
+              "en": "Payment status"
+            }
+          },
+          {
+            "name": "notes",
+            "type": "string",
+            "maxLen": 1000,
+            "label": {
+              "vi": "Ghi chú",
+              "en": "Notes"
+            }
+          }
+        ],
+        "hooks": {
+          "onCreate": [
+            "notifyRequester"
+          ],
+          "onDecide": [
+            "notifyRequester"
+          ]
+        }
+      }
+    ],
+    "blocks": [
+      {
+        "id": "expenseApproval",
+        "type": "approval_workitem",
+        "params": {
+          "bpmnTemplate": "processes/bizapp-single-approval.bpmn20.xml",
+          "candidateRole": "WORKSPACE_ADMIN",
+          "sla": {
+            "reminder": "PT24H",
+            "escalation": "P3650D"
+          }
+        }
+      },
+      {
+        "id": "notifyRequester",
+        "type": "notify",
+        "params": {
+          "to": [
+            "creator"
+          ],
+          "title": "Đề nghị thanh toán đã được ghi nhận",
+          "subject": "OpenVie — đề nghị thanh toán {{record.title}}"
+        }
+      },
+      {
+        "id": "expenseReport",
+        "type": "report",
+        "params": {
+          "views": [
+            {
+              "name": "expense_by_currency_category",
+              "entity": "expense_claims",
+              "groupBy": [
+                "currency",
+                "category"
+              ],
+              "metrics": [
+                {
+                  "fn": "sum",
+                  "field": "amount",
+                  "as": "total_amount"
+                },
+                {
+                  "fn": "count",
+                  "as": "claims"
+                }
+              ],
+              "orderBy": [
+                {
+                  "by": "total_amount",
+                  "dir": "desc"
+                }
+              ],
+              "limit": 100,
+              "engine": "postgres"
+            },
+            {
+              "name": "expense_payment_status",
+              "entity": "expense_claims",
+              "groupBy": [
+                "payment_status"
+              ],
+              "metrics": [
+                {
+                  "fn": "count",
+                  "as": "claims"
+                }
+              ],
+              "orderBy": [
+                {
+                  "by": "claims",
+                  "dir": "desc"
+                }
+              ],
+              "limit": 100,
+              "engine": "postgres"
+            }
+          ]
+        }
+      }
+    ],
+    "ui": {
+      "views": [
+        "registry:expense_claims",
+        "form:expense_claims",
+        "timeline:expense_claims",
+        "report:expense_by_currency_category",
+        "report:expense_payment_status"
+      ]
+    }
+  }
+}

@@ -1,0 +1,321 @@
+{
+  "envelope": "openvie.template.v1",
+  "meta": {
+    "author": "LinkedNodeDigital",
+    "license": "Apache-2.0",
+    "source": "bundled",
+    "sha256": "f94c39b99e5cccecb23d58c49d2513a0f765034525e6edebbae08013e78f43c9",
+    "generator": "human",
+    "model": null,
+    "changes": []
+  },
+  "manifest": {
+    "schema": "bizapp.v1",
+    "kind": "leave-request",
+    "name": {
+      "vi": "Đơn xin nghỉ phép",
+      "en": "Leave Request"
+    },
+    "version": 1,
+    "icon": "calendar",
+    "storage": "jsonb",
+    "rbac": {
+      "read": [
+        "ORG_OWNER",
+        "WORKSPACE_ADMIN",
+        "MEMBER"
+      ],
+      "write": [
+        "WORKSPACE_ADMIN",
+        "MEMBER"
+      ],
+      "delete": [
+        "WORKSPACE_ADMIN"
+      ],
+      "approve": [
+        "WORKSPACE_ADMIN"
+      ],
+      "submit": [
+        "WORKSPACE_ADMIN",
+        "MEMBER"
+      ]
+    },
+    "conversational": {
+      "triggers": [
+        "nghỉ phép",
+        "xin nghỉ",
+        "đơn nghỉ phép",
+        "nghỉ ốm",
+        "leave request",
+        "time off"
+      ],
+      "description": "Đơn xin nghỉ phép của nhân viên, có bước duyệt của quản trị workspace",
+      "actions": {
+        "query": [
+          "ai đang nghỉ hôm nay",
+          "các đơn nghỉ phép đang chờ duyệt",
+          "đơn nghỉ phép của {employee_name}"
+        ],
+        "detail": [
+          "đơn nghỉ phép có những trường gì"
+        ],
+        "create": [
+          "tạo đơn nghỉ phép cho {employee_name}",
+          "xin nghỉ phép từ {start_date} đến {end_date}"
+        ],
+        "update": [
+          "đổi ngày nghỉ của {employee_name}",
+          "cập nhật lý do nghỉ của {employee_name}"
+        ],
+        "archive": [
+          "hủy đơn nghỉ của {employee_name}"
+        ],
+        "submit": [
+          "gửi duyệt đơn nghỉ của {employee_name}"
+        ]
+      }
+    },
+    "entities": [
+      {
+        "name": "leave_requests",
+        "label": {
+          "vi": "Đơn xin nghỉ phép",
+          "en": "Leave requests"
+        },
+        "fields": [
+          {
+            "name": "employee_name",
+            "type": "string",
+            "required": true,
+            "maxLen": 200,
+            "label": {
+              "vi": "Nhân viên",
+              "en": "Employee"
+            }
+          },
+          {
+            "name": "leave_type",
+            "type": "enum",
+            "required": true,
+            "options": [
+              "Phép năm",
+              "Nghỉ ốm",
+              "Không lương",
+              "Thai sản",
+              "Khác"
+            ],
+            "optionLabels": {
+              "Phép năm": {
+                "label": "Phép năm",
+                "aliases": [
+                  "annual leave",
+                  "annual",
+                  "phép"
+                ]
+              },
+              "Nghỉ ốm": {
+                "label": "Nghỉ ốm",
+                "aliases": [
+                  "sick leave",
+                  "sick",
+                  "ốm"
+                ]
+              },
+              "Không lương": {
+                "label": "Không lương",
+                "aliases": [
+                  "unpaid leave",
+                  "unpaid"
+                ]
+              },
+              "Thai sản": {
+                "label": "Thai sản",
+                "aliases": [
+                  "maternity leave",
+                  "maternity"
+                ]
+              },
+              "Khác": {
+                "label": "Khác",
+                "aliases": [
+                  "other"
+                ]
+              }
+            },
+            "label": {
+              "vi": "Loại nghỉ",
+              "en": "Leave type"
+            }
+          },
+          {
+            "name": "start_date",
+            "type": "date",
+            "required": true,
+            "label": {
+              "vi": "Từ ngày",
+              "en": "Start date"
+            }
+          },
+          {
+            "name": "end_date",
+            "type": "date",
+            "required": true,
+            "label": {
+              "vi": "Đến ngày",
+              "en": "End date"
+            }
+          },
+          {
+            "name": "days",
+            "type": "number",
+            "label": {
+              "vi": "Số ngày",
+              "en": "Days"
+            }
+          },
+          {
+            "name": "department",
+            "type": "string",
+            "maxLen": 100,
+            "label": {
+              "vi": "Phòng ban",
+              "en": "Department"
+            }
+          },
+          {
+            "name": "handover_to",
+            "type": "string",
+            "maxLen": 200,
+            "label": {
+              "vi": "Người bàn giao",
+              "en": "Handover to"
+            }
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "maxLen": 1000,
+            "label": {
+              "vi": "Lý do",
+              "en": "Reason"
+            }
+          }
+        ],
+        "hooks": {
+          "onCreate": [
+            "notifyRequester"
+          ],
+          "onDecide": [
+            "notifyRequester"
+          ]
+        }
+      }
+    ],
+    "blocks": [
+      {
+        "id": "leaveApproval",
+        "type": "approval_workitem",
+        "params": {
+          "bpmnTemplate": "processes/bizapp-single-approval.bpmn20.xml",
+          "candidateRole": "WORKSPACE_ADMIN",
+          "sla": {
+            "reminder": "PT24H",
+            "escalation": "P3650D"
+          }
+        }
+      },
+      {
+        "id": "notifyRequester",
+        "type": "notify",
+        "params": {
+          "to": [
+            "creator"
+          ],
+          "title": "Đơn nghỉ phép đã được ghi nhận",
+          "subject": "OpenVie — đơn nghỉ phép {{record.employee_name}}"
+        }
+      },
+      {
+        "id": "leaveReport",
+        "type": "report",
+        "params": {
+          "views": [
+            {
+              "name": "leave_by_type",
+              "entity": "leave_requests",
+              "groupBy": [
+                "leave_type"
+              ],
+              "metrics": [
+                {
+                  "fn": "count",
+                  "as": "total"
+                }
+              ],
+              "orderBy": [
+                {
+                  "by": "total",
+                  "dir": "desc"
+                }
+              ],
+              "limit": 100,
+              "engine": "postgres"
+            },
+            {
+              "name": "leave_by_department",
+              "entity": "leave_requests",
+              "groupBy": [
+                "department"
+              ],
+              "metrics": [
+                {
+                  "fn": "count",
+                  "as": "total"
+                }
+              ],
+              "orderBy": [
+                {
+                  "by": "total",
+                  "dir": "desc"
+                }
+              ],
+              "limit": 100,
+              "engine": "postgres"
+            },
+            {
+              "name": "leave_days_by_type",
+              "entity": "leave_requests",
+              "groupBy": [
+                "leave_type"
+              ],
+              "metrics": [
+                {
+                  "fn": "sum",
+                  "field": "days",
+                  "as": "total_days"
+                }
+              ],
+              "orderBy": [
+                {
+                  "by": "total_days",
+                  "dir": "desc"
+                }
+              ],
+              "limit": 100,
+              "engine": "postgres"
+            }
+          ]
+        }
+      }
+    ],
+    "ui": {
+      "views": [
+        "registry:leave_requests",
+        "form:leave_requests",
+        "timeline:leave_requests",
+        "report:leave_by_type",
+        "report:leave_by_department"
+      ]
+    }
+  }
+}
