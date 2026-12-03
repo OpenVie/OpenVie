@@ -1,0 +1,370 @@
+{
+  "envelope": "openvie.template.v1",
+  "meta": {
+    "author": "LinkedNodeDigital",
+    "license": "Apache-2.0",
+    "source": "bundled",
+    "sha256": "396c3e61e9fe916f2d8664efeb1e85061425d2b8a0c01821384f032f6f757d5c",
+    "generator": "human",
+    "model": null,
+    "changes": []
+  },
+  "manifest": {
+    "schema": "bizapp.v1",
+    "kind": "vendor-register",
+    "name": {
+      "vi": "Danh bạ nhà cung cấp",
+      "en": "Vendor Register"
+    },
+    "version": 1,
+    "icon": "briefcase",
+    "storage": "jsonb",
+    "rbac": {
+      "read": [
+        "ORG_OWNER",
+        "WORKSPACE_ADMIN",
+        "MEMBER"
+      ],
+      "write": [
+        "WORKSPACE_ADMIN",
+        "MEMBER"
+      ],
+      "delete": [
+        "WORKSPACE_ADMIN"
+      ]
+    },
+    "conversational": {
+      "triggers": [
+        "nhà cung cấp",
+        "danh bạ nhà cung cấp",
+        "vendor",
+        "supplier"
+      ],
+      "description": "Danh bạ nhà cung cấp, đối tác và thông tin hợp đồng",
+      "actions": {
+        "query": [
+          "nhà cung cấp nào đang hợp tác",
+          "nhà cung cấp phần mềm",
+          "thông tin của {vendor_name}"
+        ],
+        "detail": [
+          "danh bạ nhà cung cấp có những trường gì"
+        ],
+        "create": [
+          "thêm nhà cung cấp {vendor_name}",
+          "tạo nhà cung cấp mới mã số thuế {tax_code}"
+        ],
+        "update": [
+          "cập nhật liên hệ của {vendor_name}",
+          "đổi trạng thái nhà cung cấp {vendor_name}"
+        ],
+        "archive": [
+          "ngừng theo dõi nhà cung cấp {vendor_name}"
+        ]
+      }
+    },
+    "entities": [
+      {
+        "name": "vendors",
+        "label": {
+          "vi": "Nhà cung cấp",
+          "en": "Vendors"
+        },
+        "fields": [
+          {
+            "name": "vendor_name",
+            "type": "string",
+            "required": true,
+            "maxLen": 200,
+            "label": {
+              "vi": "Tên nhà cung cấp",
+              "en": "Vendor name"
+            }
+          },
+          {
+            "name": "tax_code",
+            "type": "string",
+            "maxLen": 50,
+            "label": {
+              "vi": "Mã số thuế",
+              "en": "Tax code"
+            }
+          },
+          {
+            "name": "category",
+            "type": "enum",
+            "options": [
+              "Vật tư",
+              "Dịch vụ",
+              "Phần mềm",
+              "Logistics",
+              "Khác"
+            ],
+            "optionLabels": {
+              "Vật tư": {
+                "label": "Vật tư",
+                "aliases": [
+                  "materials",
+                  "supplies"
+                ]
+              },
+              "Dịch vụ": {
+                "label": "Dịch vụ",
+                "aliases": [
+                  "service"
+                ]
+              },
+              "Phần mềm": {
+                "label": "Phần mềm",
+                "aliases": [
+                  "software",
+                  "saas"
+                ]
+              },
+              "Logistics": {
+                "label": "Logistics",
+                "aliases": [
+                  "vận chuyển",
+                  "shipping"
+                ]
+              },
+              "Khác": {
+                "label": "Khác",
+                "aliases": [
+                  "other"
+                ]
+              }
+            },
+            "label": {
+              "vi": "Nhóm cung cấp",
+              "en": "Category"
+            }
+          },
+          {
+            "name": "status",
+            "type": "enum",
+            "options": [
+              "Đang hợp tác",
+              "Tạm dừng",
+              "Danh sách đen"
+            ],
+            "optionLabels": {
+              "Đang hợp tác": {
+                "label": "Đang hợp tác",
+                "aliases": [
+                  "active",
+                  "đang dùng"
+                ]
+              },
+              "Tạm dừng": {
+                "label": "Tạm dừng",
+                "aliases": [
+                  "paused",
+                  "inactive"
+                ]
+              },
+              "Danh sách đen": {
+                "label": "Danh sách đen",
+                "aliases": [
+                  "blacklisted",
+                  "blocked"
+                ]
+              }
+            },
+            "label": {
+              "vi": "Trạng thái",
+              "en": "Status"
+            }
+          },
+          {
+            "name": "contact_name",
+            "type": "string",
+            "maxLen": 200,
+            "label": {
+              "vi": "Người liên hệ",
+              "en": "Contact name"
+            }
+          },
+          {
+            "name": "contact_email",
+            "type": "string",
+            "format": "email",
+            "maxLen": 200,
+            "pii": true,
+            "label": {
+              "vi": "Email liên hệ",
+              "en": "Contact email"
+            }
+          },
+          {
+            "name": "contact_phone",
+            "type": "string",
+            "format": "phone",
+            "maxLen": 40,
+            "pii": true,
+            "label": {
+              "vi": "Điện thoại liên hệ",
+              "en": "Contact phone"
+            }
+          },
+          {
+            "name": "contract_value",
+            "type": "number",
+            "label": {
+              "vi": "Giá trị hợp đồng",
+              "en": "Contract value"
+            }
+          },
+          {
+            "name": "currency",
+            "type": "enum",
+            "options": [
+              "VND",
+              "USD",
+              "EUR"
+            ],
+            "optionLabels": {
+              "VND": {
+                "label": "VND",
+                "aliases": [
+                  "đồng",
+                  "vnd"
+                ]
+              },
+              "USD": {
+                "label": "USD",
+                "aliases": [
+                  "đô la",
+                  "usd"
+                ]
+              },
+              "EUR": {
+                "label": "EUR",
+                "aliases": [
+                  "euro",
+                  "eur"
+                ]
+              }
+            },
+            "label": {
+              "vi": "Loại tiền",
+              "en": "Currency"
+            }
+          },
+          {
+            "name": "rating",
+            "type": "number",
+            "label": {
+              "vi": "Đánh giá (1-5)",
+              "en": "Rating (1-5)"
+            }
+          },
+          {
+            "name": "notes",
+            "type": "string",
+            "maxLen": 1000,
+            "label": {
+              "vi": "Ghi chú",
+              "en": "Notes"
+            }
+          }
+        ],
+        "knowledge": {
+          "project": true,
+          "titleField": "vendor_name",
+          "fields": [
+            "vendor_name",
+            "tax_code",
+            "category",
+            "status",
+            "rating",
+            "notes"
+          ]
+        }
+      }
+    ],
+    "blocks": [
+      {
+        "id": "vendorReport",
+        "type": "report",
+        "params": {
+          "views": [
+            {
+              "name": "vendors_by_category",
+              "entity": "vendors",
+              "groupBy": [
+                "category"
+              ],
+              "metrics": [
+                {
+                  "fn": "count",
+                  "as": "total"
+                }
+              ],
+              "orderBy": [
+                {
+                  "by": "total",
+                  "dir": "desc"
+                }
+              ],
+              "limit": 100,
+              "engine": "postgres"
+            },
+            {
+              "name": "vendors_by_status",
+              "entity": "vendors",
+              "groupBy": [
+                "status"
+              ],
+              "metrics": [
+                {
+                  "fn": "count",
+                  "as": "total"
+                }
+              ],
+              "orderBy": [
+                {
+                  "by": "total",
+                  "dir": "desc"
+                }
+              ],
+              "limit": 100,
+              "engine": "postgres"
+            },
+            {
+              "name": "vendor_value_by_currency_category",
+              "entity": "vendors",
+              "groupBy": [
+                "currency",
+                "category"
+              ],
+              "metrics": [
+                {
+                  "fn": "sum",
+                  "field": "contract_value",
+                  "as": "total_value"
+                }
+              ],
+              "orderBy": [
+                {
+                  "by": "total_value",
+                  "dir": "desc"
+                }
+              ],
+              "limit": 100,
+              "engine": "postgres"
+            }
+          ]
+        }
+      }
+    ],
+    "ui": {
+      "views": [
+        "registry:vendors",
+        "form:vendors",
+        "report:vendors_by_category",
+        "report:vendors_by_status"
+      ]
+    }
+  }
+}

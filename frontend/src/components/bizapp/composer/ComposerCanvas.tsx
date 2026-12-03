@@ -46,16 +46,23 @@ import {
   Pencil,
   Play,
   Save,
+  Settings,
   Share2,
   Sun,
   Workflow,
 } from "lucide-react";
 
-import type { BizAppManifest, BizAppEntity, BizAppBlock } from "@/types";
+import type {
+  BizAppManifest,
+  BizAppEntity,
+  BizAppBlock,
+  BizAppCredentialView,
+} from "@/types";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useAuthStore } from "@/components/providers/StoreProvider";
 import { listWorkspacesApi } from "@/lib/workspace-api";
+import { listBizAppCredentialsApi } from "@/lib/bizapp-api";
 import { useTheme, type Theme } from "@/hooks/useTheme";
 import { transitionTheme } from "@/lib/theme-transition";
 import { Button } from "@/components/ui/button";
@@ -89,6 +96,9 @@ import {
   ensureAssistantView,
   removeBlockFromManifest,
   removeEntityFromManifest,
+  renameBlockIdInManifest,
+  renameEntityInManifest,
+  renameFieldInManifest,
 } from "@/lib/bizapp-manifest-edit";
 import { composerShortcut } from "@/lib/composer-shortcuts";
 import { defaultBlockParams, isHookableBlockType } from "@/lib/bizapp-block";
@@ -99,6 +109,7 @@ import { ValidationPanel } from "./ValidationPanel";
 import { ConversationalTab } from "./ConversationalTab";
 import { JsonTab } from "./JsonTab";
 import { ListView } from "./ListView";
+import { AppSettingsPanel } from "./AppSettingsPanel";
 import {
   ComposerValidationContext,
   validationErrorsByNode,
@@ -110,6 +121,31 @@ import {
   type EntityNodeData,
   type BlockNodeData,
 } from "./graph-manifest";
+
+type ComposerSelection =
+  | { type: "entity"; data: BizAppEntity }
+  | { type: "block"; data: BizAppBlock }
+  | null;
+
+/**
+ * Undo/redo swaps the whole manifest object, so the selected node has to be
+ * looked up again by identity: keeping the old object would either render
+ * reverted params or a node that no longer exists.
+ */
+function resolveSelection(
+  manifest: BizAppManifest,
+  current: ComposerSelection,
+): ComposerSelection {
+  if (!current) return null;
+  if (current.type === "entity") {
+    const entity = (manifest.entities ?? []).find(
+      (candidate) => candidate.name === current.data.name,
+    );
+    return entity ? { type: "entity", data: entity } : null;
+  }
+  const block = (manifest.blocks ?? []).find((candidate) => candidate.id === current.data.id);
+  return block ? { type: "block", data: block } : null;
+}
 
 interface ComposerCanvasProps {
   initialManifest: BizAppManifest;
@@ -147,7 +183,9 @@ export function ComposerCanvas({
       router.push("/admin/apps");
     }
   };
-  const [activeTab, setActiveTab] = useState<"canvas" | "list" | "conversational" | "json">("canvas");
+  const [activeTab, setActiveTab] = useState<
+    "canvas" | "list" | "conversational" | "settings" | "json"
+  >("canvas");
   const {
     manifest,
     revision: historyRevision,
@@ -165,10 +203,7 @@ export function ComposerCanvas({
   const [nodes, setNodes] = useState<Node[]>(() => manifestToGraph(initialManifest).nodes);
   const [edges, setEdges] = useState<Edge[]>(() => manifestToGraph(initialManifest).edges);
 
-  const [selectedNode, setSelectedNode] = useState<{
-    type: "entity" | "block";
-    data: BizAppEntity | BizAppBlock;
-  } | null>(null);
+  const [selectedNode, setSelectedNode] = useState<ComposerSelection>(null);
   const [edgeHook, setEdgeHook] = useState<Edge | null>(null);
 
   useEffect(() => {
@@ -177,7 +212,9 @@ export function ComposerCanvas({
     const graph = manifestToGraph(manifest);
     setNodes(graph.nodes);
     setEdges(graph.edges);
-    setSelectedNode(null);
+    // Keep the inspector open and show the restored values instead of
+    // dropping the user back to "Select an entity or block".
+    setSelectedNode((current) => resolveSelection(manifest, current));
     setEdgeHook(null);
   }, [historyRevision, manifest]);
 
@@ -212,6 +249,21 @@ export function ComposerCanvas({
     };
   }, [request, user?.activeWorkspaceId]);
 
+  const [credentials, setCredentials] = useState<BizAppCredentialView[]>([]);
+  useEffect(() => {
+    let active = true;
+    void listBizAppCredentialsApi(request)
+      .then((rows) => {
+        if (active) setCredentials(rows);
+      })
+      .catch(() => {
+        if (active) setCredentials([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [request]);
+
   const displayNameVi = manifest.name?.vi || manifest.name?.en || manifest.kind;
   const displayNameEn = manifest.name?.en || manifest.name?.vi || manifest.kind;
 
@@ -241,6 +293,7 @@ export function ComposerCanvas({
     { id: "canvas" as const, label: t("canvasTab"), Icon: Workflow },
     { id: "list" as const, label: t("listTab"), Icon: ListIcon },
     { id: "conversational" as const, label: t("conversationalTab"), Icon: MessagesSquare },
+    { id: "settings" as const, label: t("settingsTab"), Icon: Settings },
     { id: "json" as const, label: t("jsonTab"), Icon: Code },
   ];
   const currentView = viewOptions.find((view) => view.id === activeTab) ?? viewOptions[0];
@@ -500,6 +553,45 @@ export function ComposerCanvas({
     setSelectedNode({ type: "block", data: block });
   };
 
+  const syncManifest = useCallback((updated: BizAppManifest) => {
+    setManifest(updated);
+    const graph = manifestToGraph(updated);
+    setNodes(graph.nodes);
+    setEdges(graph.edges);
+  }, [setManifest]);
+
+  const handleRenameEntity = useCallback((oldName: string, newName: string) => {
+    const updated = renameEntityInManifest(manifest, oldName, newName);
+    if (updated === manifest) return;
+    syncManifest(updated);
+    const entity = updated.entities.find((candidate) => candidate.name === newName);
+    if (entity) setSelectedNode({ type: "entity", data: entity });
+  }, [manifest, syncManifest]);
+
+  const handleRenameField = useCallback((
+    entityName: string,
+    oldFieldName: string,
+    newFieldName: string,
+  ) => {
+    const updated = renameFieldInManifest(manifest, entityName, oldFieldName, newFieldName);
+    if (updated === manifest) return;
+    syncManifest(updated);
+    const entity = updated.entities.find((candidate) => candidate.name === entityName);
+    if (entity) setSelectedNode({ type: "entity", data: entity });
+  }, [manifest, syncManifest]);
+
+  const handleRenameBlock = useCallback((oldId: string, newId: string) => {
+    const updated = renameBlockIdInManifest(manifest, oldId, newId);
+    if (updated === manifest) return;
+    syncManifest(updated);
+    const block = (updated.blocks ?? []).find((candidate) => candidate.id === newId);
+    if (block) setSelectedNode({ type: "block", data: block });
+  }, [manifest, syncManifest]);
+
+  const handleSettingsChange = useCallback((updated: BizAppManifest) => {
+    syncManifest(updated);
+  }, [syncManifest]);
+
   const applyManifestEdit = useCallback((updated: BizAppManifest) => {
     setManifest(updated);
     const graph = manifestToGraph(updated);
@@ -586,6 +678,7 @@ export function ComposerCanvas({
     const graph = manifestToGraph(synced);
     setNodes(graph.nodes);
     setEdges(graph.edges);
+    setSelectedNode((current) => resolveSelection(synced, current));
   };
 
   const switchLocale = (next: "en" | "vi") => {
@@ -632,8 +725,8 @@ export function ComposerCanvas({
                   size="icon-sm"
                   className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
                   onClick={openRename}
-                  aria-label={t("rename")}
-                  title={t("rename")}
+                  aria-label={t("renameApp")}
+                  title={t("renameApp")}
                 >
                   <Pencil className="size-3" />
                 </Button>
@@ -822,15 +915,17 @@ export function ComposerCanvas({
               </DropdownMenuSub>
               <DropdownMenuItem onClick={openRename}>
                 <Pencil className="size-4" />
-                {t("rename")}
+                {t("renameApp")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       </header>
 
-      {/* Main Workspace Area */}
-      <div className="flex-1 flex overflow-hidden">
+      {/* Main Workspace Area. Below `lg` the palette, canvas and inspector do
+          not fit side by side; horizontal scrolling keeps the inspector
+          reachable instead of clipping it. */}
+      <div className="flex-1 flex overflow-x-auto overflow-y-hidden">
         {activeTab === "canvas" && (
           <>
             <Palette onAddEntity={handleAddEntity} onAddBlock={handleAddBlock} />
@@ -866,10 +961,16 @@ export function ComposerCanvas({
               selectedNode={selectedNode}
               onUpdateEntity={handleUpdateEntity}
               onUpdateBlock={handleUpdateBlock}
+              onRenameEntity={handleRenameEntity}
+              onRenameField={handleRenameField}
+              onRenameBlock={handleRenameBlock}
               onDeleteNode={handleDeleteSelected}
               onClose={() => setSelectedNode(null)}
-              entities={manifest.entities}
-              blocks={manifest.blocks}
+              entities={manifest.entities ?? []}
+              blocks={manifest.blocks ?? []}
+              rbac={manifest.rbac}
+              credentials={credentials}
+              issues={validationIssues}
             />
           </>
         )}
@@ -897,6 +998,10 @@ export function ComposerCanvas({
 
         {activeTab === "conversational" && (
           <ConversationalTab manifest={manifest} onChange={applyManifestEdit} />
+        )}
+
+        {activeTab === "settings" && (
+          <AppSettingsPanel manifest={manifest} onChange={handleSettingsChange} />
         )}
 
         {activeTab === "json" && (

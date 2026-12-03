@@ -1,0 +1,378 @@
+{
+  "envelope": "openvie.template.v1",
+  "meta": {
+    "author": "LinkedNodeDigital",
+    "license": "Apache-2.0",
+    "source": "bundled",
+    "sha256": "e727e51afa854b9d26d68ac61047292420b167a89acc723e1a175464f09adf09",
+    "generator": "human",
+    "model": null,
+    "changes": []
+  },
+  "manifest": {
+    "schema": "bizapp.v1",
+    "kind": "purchase-request",
+    "name": {
+      "vi": "Đề nghị mua sắm",
+      "en": "Purchase Request"
+    },
+    "version": 1,
+    "icon": "briefcase",
+    "storage": "jsonb",
+    "rbac": {
+      "read": [
+        "ORG_OWNER",
+        "WORKSPACE_ADMIN",
+        "MEMBER"
+      ],
+      "write": [
+        "WORKSPACE_ADMIN",
+        "MEMBER"
+      ],
+      "delete": [
+        "WORKSPACE_ADMIN"
+      ],
+      "approve": [
+        "WORKSPACE_ADMIN"
+      ],
+      "submit": [
+        "WORKSPACE_ADMIN",
+        "MEMBER"
+      ]
+    },
+    "conversational": {
+      "triggers": [
+        "đề nghị mua sắm",
+        "mua sắm",
+        "purchase request",
+        "mua thiết bị"
+      ],
+      "description": "Đề nghị mua sắm vật tư, thiết bị hoặc dịch vụ có bước duyệt",
+      "actions": {
+        "query": [
+          "đề nghị mua sắm nào đang chờ duyệt",
+          "tổng giá trị mua sắm theo phòng ban",
+          "đề nghị mua sắm của {department}"
+        ],
+        "detail": [
+          "đề nghị mua sắm có những trường gì"
+        ],
+        "create": [
+          "tạo đề nghị mua {item_name} số lượng {quantity}",
+          "đề nghị mua thiết bị cho phòng {department}"
+        ],
+        "update": [
+          "cập nhật số lượng của {item_name}",
+          "đổi mức ưu tiên đề nghị mua {item_name}"
+        ],
+        "archive": [
+          "hủy đề nghị mua {item_name}"
+        ],
+        "submit": [
+          "gửi duyệt đề nghị mua {item_name}"
+        ]
+      }
+    },
+    "entities": [
+      {
+        "name": "purchase_requests",
+        "label": {
+          "vi": "Đề nghị mua sắm",
+          "en": "Purchase requests"
+        },
+        "fields": [
+          {
+            "name": "item_name",
+            "type": "string",
+            "required": true,
+            "maxLen": 200,
+            "label": {
+              "vi": "Hạng mục",
+              "en": "Item"
+            }
+          },
+          {
+            "name": "quantity",
+            "type": "number",
+            "required": true,
+            "label": {
+              "vi": "Số lượng",
+              "en": "Quantity"
+            }
+          },
+          {
+            "name": "estimated_amount",
+            "type": "number",
+            "required": true,
+            "label": {
+              "vi": "Giá trị dự kiến",
+              "en": "Estimated amount"
+            }
+          },
+          {
+            "name": "currency",
+            "type": "enum",
+            "required": true,
+            "options": [
+              "VND",
+              "USD",
+              "EUR"
+            ],
+            "optionLabels": {
+              "VND": {
+                "label": "VND",
+                "aliases": [
+                  "đồng",
+                  "vnd"
+                ]
+              },
+              "USD": {
+                "label": "USD",
+                "aliases": [
+                  "đô la",
+                  "usd"
+                ]
+              },
+              "EUR": {
+                "label": "EUR",
+                "aliases": [
+                  "euro",
+                  "eur"
+                ]
+              }
+            },
+            "label": {
+              "vi": "Loại tiền",
+              "en": "Currency"
+            }
+          },
+          {
+            "name": "unit",
+            "type": "string",
+            "maxLen": 40,
+            "label": {
+              "vi": "Đơn vị",
+              "en": "Unit"
+            }
+          },
+          {
+            "name": "category",
+            "type": "enum",
+            "options": [
+              "Thiết bị IT",
+              "Văn phòng phẩm",
+              "Dịch vụ",
+              "Khác"
+            ],
+            "optionLabels": {
+              "Thiết bị IT": {
+                "label": "Thiết bị IT",
+                "aliases": [
+                  "it equipment",
+                  "thiết bị"
+                ]
+              },
+              "Văn phòng phẩm": {
+                "label": "Văn phòng phẩm",
+                "aliases": [
+                  "office supplies"
+                ]
+              },
+              "Dịch vụ": {
+                "label": "Dịch vụ",
+                "aliases": [
+                  "service"
+                ]
+              },
+              "Khác": {
+                "label": "Khác",
+                "aliases": [
+                  "other"
+                ]
+              }
+            },
+            "label": {
+              "vi": "Nhóm mua sắm",
+              "en": "Category"
+            }
+          },
+          {
+            "name": "needed_by",
+            "type": "date",
+            "label": {
+              "vi": "Cần trước ngày",
+              "en": "Needed by"
+            }
+          },
+          {
+            "name": "vendor_name",
+            "type": "string",
+            "maxLen": 200,
+            "label": {
+              "vi": "Nhà cung cấp dự kiến",
+              "en": "Vendor"
+            }
+          },
+          {
+            "name": "department",
+            "type": "string",
+            "maxLen": 100,
+            "label": {
+              "vi": "Phòng ban",
+              "en": "Department"
+            }
+          },
+          {
+            "name": "priority",
+            "type": "enum",
+            "options": [
+              "Thấp",
+              "Bình thường",
+              "Cao",
+              "Khẩn cấp"
+            ],
+            "optionLabels": {
+              "Thấp": {
+                "label": "Thấp",
+                "aliases": [
+                  "low"
+                ]
+              },
+              "Bình thường": {
+                "label": "Bình thường",
+                "aliases": [
+                  "normal",
+                  "medium"
+                ]
+              },
+              "Cao": {
+                "label": "Cao",
+                "aliases": [
+                  "high"
+                ]
+              },
+              "Khẩn cấp": {
+                "label": "Khẩn cấp",
+                "aliases": [
+                  "urgent",
+                  "critical"
+                ]
+              }
+            },
+            "label": {
+              "vi": "Mức ưu tiên",
+              "en": "Priority"
+            }
+          },
+          {
+            "name": "justification",
+            "type": "string",
+            "maxLen": 1000,
+            "label": {
+              "vi": "Lý do mua",
+              "en": "Justification"
+            }
+          }
+        ],
+        "hooks": {
+          "onCreate": [
+            "notifyRequester"
+          ],
+          "onDecide": [
+            "notifyRequester"
+          ]
+        }
+      }
+    ],
+    "blocks": [
+      {
+        "id": "purchaseApproval",
+        "type": "approval_workitem",
+        "params": {
+          "bpmnTemplate": "processes/bizapp-single-approval.bpmn20.xml",
+          "candidateRole": "WORKSPACE_ADMIN",
+          "sla": {
+            "reminder": "PT24H",
+            "escalation": "P3650D"
+          }
+        }
+      },
+      {
+        "id": "notifyRequester",
+        "type": "notify",
+        "params": {
+          "to": [
+            "creator"
+          ],
+          "title": "Đề nghị mua sắm đã được ghi nhận",
+          "subject": "OpenVie — đề nghị mua sắm {{record.item_name}}"
+        }
+      },
+      {
+        "id": "purchaseReport",
+        "type": "report",
+        "params": {
+          "views": [
+            {
+              "name": "purchase_by_currency_department",
+              "entity": "purchase_requests",
+              "groupBy": [
+                "currency",
+                "department"
+              ],
+              "metrics": [
+                {
+                  "fn": "sum",
+                  "field": "estimated_amount",
+                  "as": "estimated_total"
+                },
+                {
+                  "fn": "count",
+                  "as": "requests"
+                }
+              ],
+              "orderBy": [
+                {
+                  "by": "estimated_total",
+                  "dir": "desc"
+                }
+              ],
+              "limit": 100,
+              "engine": "postgres"
+            },
+            {
+              "name": "purchase_by_priority",
+              "entity": "purchase_requests",
+              "groupBy": [
+                "priority"
+              ],
+              "metrics": [
+                {
+                  "fn": "count",
+                  "as": "requests"
+                }
+              ],
+              "orderBy": [
+                {
+                  "by": "requests",
+                  "dir": "desc"
+                }
+              ],
+              "limit": 100,
+              "engine": "postgres"
+            }
+          ]
+        }
+      }
+    ],
+    "ui": {
+      "views": [
+        "registry:purchase_requests",
+        "form:purchase_requests",
+        "timeline:purchase_requests",
+        "report:purchase_by_currency_department",
+        "report:purchase_by_priority"
+      ]
+    }
+  }
+}

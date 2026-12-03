@@ -55,7 +55,9 @@
       "type": "external_call",
       "hookable": true,
       "palette": true,
-      "defaults": {},
+      "defaults": {
+        "protocol": "http"
+      },
       "paramSchema": "blocks/external_call.schema.json"
     }
   ]

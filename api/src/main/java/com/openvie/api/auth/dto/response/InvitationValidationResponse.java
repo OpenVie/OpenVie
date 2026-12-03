@@ -14,6 +14,8 @@
 
 package com.openvie.api.auth.dto.response;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import java.time.LocalDateTime;
 
 /**
@@ -21,9 +23,10 @@ import java.time.LocalDateTime;
  *
  * @param workspaceName the workspace the invitation grants access to
  */
+@Schema(description = "Invitation preview shown before the invitee accepts and sets a password.")
 public record InvitationValidationResponse(
-        String email,
-        String organizationName,
-        String workspaceName,
-        String role,
-        LocalDateTime expiresAt) {}
+        @Schema(description = "Invited email address.") String email,
+        @Schema(description = "Organization name.") String organizationName,
+        @Schema(description = "Workspace the invitation grants access to.") String workspaceName,
+        @Schema(description = "Workspace role granted by the invitation.") String role,
+        @Schema(description = "Invitation expiry timestamp.") LocalDateTime expiresAt) {}

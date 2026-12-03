@@ -3,16 +3,26 @@
   "$id": "https://openvie.dev/schemas/bizapp/blocks/external_call.schema.json",
   "title": "External Call Block",
   "type": "object",
-  "required": ["url", "credentialRef"],
   "properties": {
     "url": { "type": "string", "maxLength": 500 },
     "credentialRef": { "type": "string", "maxLength": 100 },
-    "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"], "default": "POST" },
+    "method": { "type": "string", "enum": ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"], "default": "POST" },
     "bodyTemplate": { "type": "string", "maxLength": 4096 },
     "responseMap": {
       "type": "object",
       "maxProperties": 8,
       "additionalProperties": { "type": "string", "maxLength": 200 }
-    }
+    },
+    "protocol": { "type": "string", "enum": ["http", "mqtt"], "default": "http" },
+    "brokerUrl": { "type": "string", "maxLength": 500 },
+    "topic": { "type": "string", "maxLength": 200 },
+    "qos": { "type": "integer", "minimum": 0, "maximum": 1, "default": 1 },
+    "maxMessages": { "type": "integer", "minimum": 1, "maximum": 100, "default": 1 },
+    "auth": { "type": "object" },
+    "sink": { "type": "object" },
+    "schedule": { "type": "object" },
+    "timeout": { "type": "object" },
+    "retry": { "type": "object" },
+    "egress": { "type": "object" }
   }
 }

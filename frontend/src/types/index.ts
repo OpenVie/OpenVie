@@ -420,6 +420,8 @@ export interface BizAppField {
   maxLen?: number;
   format?: string;
   options?: string[];
+  /** Optional display label and accepted aliases per enum option value. */
+  optionLabels?: Record<string, { label?: string; aliases?: string[] }>;
   pii?: boolean;
   label?: BizAppLocalized;
 }
@@ -427,6 +429,7 @@ export interface BizAppField {
 export interface BizAppEntity {
   name: string;
   label?: BizAppLocalized;
+  rbac?: Record<string, string[]>;
   fields: BizAppField[];
   knowledge?: {
     project?: boolean;
@@ -514,7 +517,8 @@ export interface BizAppRecordPage {
 export interface BizAppCredentialView {
   id: string;
   name: string;
-  format: "api_key" | "bearer" | "basic";
+  format: "api_key" | "bearer" | "basic" | "oauth2" | "mqtt" | "hmac";
+  workspaceId?: string | null;
   createdAt: string;
 }
 

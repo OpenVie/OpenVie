@@ -15,6 +15,7 @@
 package com.openvie.api.auth.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -22,11 +23,12 @@ import java.util.UUID;
 
 @Getter
 @Builder
+@Schema(description = "Workspace available to the authenticated user, used by the workspace switcher.")
 public class WorkspaceSummaryResponse {
-    private UUID id;
-    private String name;
-    private String slug;
-    private String role;
+    @Schema(description = "Workspace id.") private UUID id;
+    @Schema(description = "Workspace display name.") private String name;
+    @Schema(description = "Workspace slug.") private String slug;
+    @Schema(description = "Caller's role in this workspace.") private String role;
     @JsonProperty("isDefault")
-    private boolean isDefault;
+    @Schema(description = "True for the workspace marked as the caller's default.") private boolean isDefault;
 }

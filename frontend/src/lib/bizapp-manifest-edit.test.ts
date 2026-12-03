@@ -14,10 +14,14 @@
 
 import { describe, expect, it } from "vitest";
 import type { BizAppManifest } from "@/types";
+import { manifestToGraph, graphToManifest } from "@/components/bizapp/composer/graph-manifest";
 import {
   ensureAssistantView,
   removeBlockFromManifest,
   removeEntityFromManifest,
+  renameBlockIdInManifest,
+  renameEntityInManifest,
+  renameFieldInManifest,
 } from "./bizapp-manifest-edit";
 
 function manifest(): BizAppManifest {
@@ -142,5 +146,239 @@ describe("bizapp manifest deletion", () => {
 
     expect(next.blocks?.some((block) => block.id === "report1")).toBe(false);
     expect(next.ui?.views).not.toContain("report:vendors");
+  });
+});
+
+function editable(): BizAppManifest {
+  return {
+    schema: "bizapp.v1",
+    kind: "telemetry",
+    name: { en: "Telemetry" },
+    conversational: {
+      actions: { query: ["show {temperature} for {device_code}"] },
+    },
+    entities: [
+      {
+        name: "readings",
+        label: { en: "Readings" },
+        fields: [
+          { name: "device_code", type: "string" },
+          { name: "temperature", type: "number" },
+          { name: "site", type: "ref", entity: "sites" },
+        ],
+        knowledge: { project: true, titleField: "device_code", fields: ["device_code", "temperature"] },
+        hooks: { onCreate: ["mqtt1", "notify1"], onUpdate: ["webhook_out:custom"] },
+      },
+      {
+        name: "sites",
+        label: { en: "Sites" },
+        fields: [
+          { name: "name", type: "string" },
+          { name: "reading", type: "ref", entity: "readings" },
+        ],
+      },
+    ],
+    blocks: [
+      {
+        id: "mqtt1",
+        type: "external_call",
+        params: {
+          protocol: "mqtt",
+          brokerUrl: "tcp://localhost:1883",
+          topic: "telemetry",
+          bodyTemplate: "{{record.temperature}}",
+          sink: {
+            type: "record",
+            entity: "readings",
+            mapping: { temperature: "/temp", device_code: "/device" },
+            dedupeKey: ["device_code"],
+          },
+          schedule: {
+            every: "PT1M",
+            entity: "readings",
+            select: { device_code: "room-01" },
+          },
+        },
+      },
+      {
+        id: "notify1",
+        type: "notify",
+        params: {
+          to: ["creator", "record.device_code"],
+          title: "Hot {{record.temperature}}",
+          subject: "{{temperature}} at {{device_code}}",
+        },
+      },
+      {
+        id: "report1",
+        type: "report",
+        params: {
+          views: [{
+            name: "by_site",
+            entity: "readings",
+            fields: ["temperature"],
+            groupBy: ["device_code"],
+            metrics: [{ fn: "avg", field: "temperature", as: "avg_temp" }],
+            filters: [{ field: "device_code", op: "eq", value: "room-01" }],
+            orderBy: [{ by: "temperature", dir: "desc" }],
+          }],
+        },
+      },
+      { id: "assistant1", type: "assistant", params: { knowledgeBaseBlock: "kb1" } },
+      { id: "kb1", type: "knowledge_base", params: { graphExtraction: true } },
+    ],
+    ui: {
+      views: [
+        "registry:readings",
+        "form:readings",
+        "timeline:readings",
+        "report:by_site",
+        "assistant:assistant1",
+      ],
+      layout: { readings: { x: 0, y: 0 }, mqtt1: { x: 1, y: 0 } },
+    },
+  };
+}
+
+describe("bizapp entity renames", () => {
+  it("rewrites ref fields, layout, tabs, connectors and report views", () => {
+    const next = renameEntityInManifest(editable(), "readings", "measurements");
+
+    expect(next.entities?.map((entity) => entity.name)).toEqual(["measurements", "sites"]);
+    expect(next.entities?.[1].fields?.[1]).toEqual({
+      name: "reading",
+      type: "ref",
+      entity: "measurements",
+    });
+    expect(next.entities?.[0].fields?.[2].entity).toBe("sites");
+    expect(next.entities?.[0].hooks).toEqual({
+      onCreate: ["mqtt1", "notify1"],
+      onUpdate: ["webhook_out:custom"],
+    });
+    expect(next.ui?.views?.slice(0, 3)).toEqual([
+      "registry:measurements",
+      "form:measurements",
+      "timeline:measurements",
+    ]);
+    expect(next.ui?.layout).toHaveProperty("measurements");
+    expect(next.ui?.layout).not.toHaveProperty("readings");
+
+    const connector = next.blocks?.find((block) => block.id === "mqtt1");
+    expect(connector?.params?.sink).toEqual(expect.objectContaining({ entity: "measurements" }));
+    expect(connector?.params?.schedule).toEqual(expect.objectContaining({ entity: "measurements" }));
+    expect(next.blocks?.find((block) => block.id === "report1")?.params?.views)
+      .toEqual([expect.objectContaining({ entity: "measurements" })]);
+  });
+
+  it("refuses blank, unchanged and colliding names", () => {
+    const manifest = editable();
+    expect(renameEntityInManifest(manifest, "readings", "readings")).toBe(manifest);
+    expect(renameEntityInManifest(manifest, "readings", "  ")).toBe(manifest);
+    expect(renameEntityInManifest(manifest, "readings", "sites")).toBe(manifest);
+    expect(renameEntityInManifest(manifest, "ghost", "other")).toBe(manifest);
+  });
+});
+
+describe("bizapp field renames", () => {
+  it("rewrites mappings, templates, notify params, reports and examples", () => {
+    const next = renameFieldInManifest(editable(), "readings", "temperature", "temp_c");
+    const readings = next.entities?.find((entity) => entity.name === "readings");
+
+    expect(readings?.fields?.map((field) => field.name)).toEqual([
+      "device_code", "temp_c", "site",
+    ]);
+    expect(readings?.knowledge).toEqual({
+      project: true,
+      titleField: "device_code",
+      fields: ["device_code", "temp_c"],
+    });
+
+    const connector = next.blocks?.find((block) => block.id === "mqtt1");
+    expect(connector?.params?.sink).toEqual(expect.objectContaining({
+      mapping: { temp_c: "/temp", device_code: "/device" },
+      dedupeKey: ["device_code"],
+    }));
+    expect(connector?.params?.schedule).toEqual(expect.objectContaining({
+      select: { device_code: "room-01" },
+    }));
+    expect(connector?.params?.bodyTemplate).toBe("{{record.temp_c}}");
+
+    const notify = next.blocks?.find((block) => block.id === "notify1");
+    expect(notify?.params?.title).toBe("Hot {{record.temp_c}}");
+    expect(notify?.params?.subject).toBe("{{temp_c}} at {{device_code}}");
+    expect(notify?.params?.to).toEqual(["creator", "record.device_code"]);
+
+    const view = next.blocks?.find((block) => block.id === "report1")?.params?.views;
+    expect(view).toEqual([{
+      name: "by_site",
+      entity: "readings",
+      fields: ["temp_c"],
+      groupBy: ["device_code"],
+      metrics: [{ fn: "avg", field: "temp_c", as: "avg_temp" }],
+      filters: [{ field: "device_code", op: "eq", value: "room-01" }],
+      orderBy: [{ by: "temp_c", dir: "desc" }],
+    }]);
+    expect(next.conversational?.actions?.query).toEqual([
+      "show {temp_c} for {device_code}",
+    ]);
+  });
+
+  it("refuses a field name that already exists on the entity", () => {
+    const manifest = editable();
+    expect(renameFieldInManifest(manifest, "readings", "temperature", "device_code"))
+      .toBe(manifest);
+    expect(renameFieldInManifest(manifest, "readings", "ghost", "other")).toBe(manifest);
+  });
+});
+
+describe("bizapp block renames", () => {
+  it("rewrites hooks, layout, assistant tabs and knowledge links", () => {
+    const renamedBlock = renameBlockIdInManifest(editable(), "mqtt1", "mqtt_main");
+    expect(renamedBlock.blocks?.map((block) => block.id))
+      .toEqual(["mqtt_main", "notify1", "report1", "assistant1", "kb1"]);
+    expect(renamedBlock.entities?.[0].hooks).toEqual({
+      onCreate: ["mqtt_main", "notify1"],
+      // Event targets are not block ids and must survive the rename.
+      onUpdate: ["webhook_out:custom"],
+    });
+    expect(renamedBlock.ui?.layout).toHaveProperty("mqtt_main");
+    expect(renamedBlock.ui?.layout).not.toHaveProperty("mqtt1");
+
+    const renamedKnowledge = renameBlockIdInManifest(renamedBlock, "kb1", "kb_main");
+    expect(renamedKnowledge.blocks?.find((block) => block.id === "assistant1")?.params)
+      .toEqual({ knowledgeBaseBlock: "kb_main" });
+
+    const renamedAssistant = renameBlockIdInManifest(renamedKnowledge, "assistant1", "assistant_main");
+    expect(renamedAssistant.ui?.views).toContain("assistant:assistant_main");
+  });
+
+  it("refuses duplicate and blank block ids", () => {
+    const manifest = editable();
+    expect(renameBlockIdInManifest(manifest, "mqtt1", "notify1")).toBe(manifest);
+    expect(renameBlockIdInManifest(manifest, "mqtt1", "")).toBe(manifest);
+  });
+});
+
+describe("bizapp rename round trip", () => {
+  it("keeps renamed entities, blocks and hooks through the graph", () => {
+    const renamed = renameBlockIdInManifest(
+      renameEntityInManifest(editable(), "readings", "measurements"),
+      "mqtt1",
+      "mqtt_main",
+    );
+    const graph = manifestToGraph(renamed);
+    const roundTripped = graphToManifest(graph.nodes, graph.edges, renamed);
+
+    expect(roundTripped.entities?.map((entity) => entity.name))
+      .toEqual(["measurements", "sites"]);
+    expect(roundTripped.blocks?.map((block) => block.id))
+      .toEqual(["mqtt_main", "notify1", "report1", "assistant1", "kb1"]);
+    // The canvas derives hooks from edges, so only executable targets survive
+    // a graph round trip; the direct rename test covers event targets.
+    expect(roundTripped.entities?.[0].hooks).toEqual({
+      onCreate: ["mqtt_main", "notify1"],
+    });
+    expect(roundTripped.blocks?.find((block) => block.id === "mqtt_main")?.params?.sink)
+      .toEqual(expect.objectContaining({ entity: "measurements" }));
   });
 });

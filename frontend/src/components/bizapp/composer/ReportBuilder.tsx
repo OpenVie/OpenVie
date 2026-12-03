@@ -19,6 +19,7 @@ import { useTranslations } from "next-intl";
 import { BarChart3, Plus, Trash2 } from "lucide-react";
 import type { BizAppEntity, BizAppField } from "@/types";
 import { Button } from "@/components/ui/button";
+import { RenameInput } from "./RenameInput";
 import {
   defaultReportView,
   entityLabel,
@@ -34,6 +35,9 @@ import {
   type ReportOrder,
   type ReportView,
 } from "@/lib/bizapp-report";
+
+/** Mirrors the backend rule for `metrics[].as`. */
+const ALIAS_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
 
 const METRIC_OPTIONS: Array<{ value: ReportMetricFunction; labelKey: string }> = [
   { value: "count", labelKey: "report.metricCount" },
@@ -216,6 +220,31 @@ export function ReportBuilder({ views, entities, onChange }: ReportBuilderProps)
 
   const removeSort = (sortIndex: number) => {
     patch({ orderBy: (view.orderBy || []).filter((_, i) => i !== sortIndex) });
+  };
+
+  /**
+   * `as` is an identifier other parts of the view reference, so renaming it
+   * has to move every `orderBy.by` that used the old alias in the same edit.
+   */
+  const renameMetricAlias = (metricIndex: number, nextAlias: string) => {
+    const metrics = [...(view.metrics || [])];
+    const current = metrics[metricIndex];
+    if (!current || current.as === nextAlias) return;
+    metrics[metricIndex] = { ...current, as: nextAlias };
+    const orderBy = view.orderBy?.map((order) =>
+      order.by === current.as ? { ...order, by: nextAlias } : order);
+    patch({ metrics, ...(orderBy ? { orderBy } : {}) });
+  };
+
+  const metricAliasValidator = (metricIndex: number) => (next: string): string | null => {
+    if (!ALIAS_PATTERN.test(next)) return t("rename.invalidName");
+    const taken = new Set<string>();
+    (view.metrics || []).forEach((metric, index) => {
+      if (index !== metricIndex && metric.as) taken.add(metric.as);
+    });
+    // groupBy names are declared aliases too, so an alias must not shadow one.
+    (view.groupBy || []).forEach((name) => taken.add(name));
+    return taken.has(next) ? t("rename.duplicateName") : null;
   };
 
   return (
@@ -489,16 +518,52 @@ export function ReportBuilder({ views, entities, onChange }: ReportBuilderProps)
         ))}
       </div>
 
-      <div>
-        <label className="font-medium text-muted-foreground">{t("report.maximumRows")}</label>
-        <input
-          type="number"
-          min={1}
-          max={500}
-          value={view.limit || 100}
-          onChange={(event) => patch({ limit: Math.min(500, Math.max(1, Number(event.target.value) || 100)) })}
-          className="w-full mt-1 border rounded px-2 py-1 bg-background"
-        />
+      <div className="flex min-w-0 gap-1.5">
+        <div className="min-w-0 flex-1">
+          <label
+            htmlFor={`report-limit-${index}`}
+            className="font-medium text-muted-foreground"
+          >
+            {t("report.limit")}
+          </label>
+          <input
+            id={`report-limit-${index}`}
+            type="number"
+            min={1}
+            max={500}
+            value={view.limit ?? 100}
+            onChange={(event) => {
+              const raw = event.target.value;
+              if (raw === "") {
+                patch({ limit: undefined });
+                return;
+              }
+              const parsed = Number(raw);
+              if (!Number.isFinite(parsed)) return;
+              patch({ limit: Math.min(500, Math.max(1, Math.trunc(parsed))) });
+            }}
+            className="w-full mt-1 border rounded px-2 py-1 bg-background"
+          />
+        </div>
+        <div className="min-w-0 flex-1">
+          <label
+            htmlFor={`report-engine-${index}`}
+            className="font-medium text-muted-foreground"
+          >
+            {t("report.engine")}
+          </label>
+          <select
+            id={`report-engine-${index}`}
+            value={view.engine ?? "postgres"}
+            onChange={(event) => patch({
+              engine: event.target.value as "postgres" | "lakehouse",
+            })}
+            className="w-full mt-1 border rounded px-2 py-1 bg-background text-xs"
+          >
+            <option value="postgres">{t("report.enginePostgres")}</option>
+            <option value="lakehouse">{t("report.engineLakehouse")}</option>
+          </select>
+        </div>
       </div>
 
       <div className="rounded border bg-muted/20 px-2 py-1.5 text-[11px] text-muted-foreground">
@@ -521,6 +586,20 @@ export function ReportBuilder({ views, entities, onChange }: ReportBuilderProps)
       <details className="text-[10px] text-muted-foreground">
         <summary className="cursor-pointer">{t("report.advanced")}</summary>
         <p className="mt-1 break-all font-mono">{t("report.internalViewName")}: {view.name}</p>
+        {(view.metrics || []).length > 0 && (
+          <div className="mt-2 space-y-2 text-[11px]">
+            {(view.metrics || []).map((metric, metricIndex) => (
+              <RenameInput
+                key={`${metric.as}-${metricIndex}`}
+                id={`metric-alias-${index}-${metricIndex}`}
+                label={`${t("report.metricAlias")} ${metricIndex + 1}`}
+                value={metric.as}
+                validate={metricAliasValidator(metricIndex)}
+                onCommit={(next) => renameMetricAlias(metricIndex, next)}
+              />
+            ))}
+          </div>
+        )}
       </details>
     </div>
   );

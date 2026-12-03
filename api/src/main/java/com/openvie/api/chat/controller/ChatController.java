@@ -17,12 +17,15 @@ package com.openvie.api.chat.controller;
 import com.openvie.api.chat.dto.ChatDtos;
 import com.openvie.api.ai.api.AiInferenceException;
 import com.openvie.api.chat.exception.ChatApiException;
+import com.openvie.api.chat.dto.ChatErrorResponse;
 import com.openvie.api.chat.query.ChatControlPlaneService;
 import com.openvie.api.common.controller.BaseController;
 import com.openvie.api.common.exception.custom.ResourceNotFoundException;
 import com.openvie.api.common.exception.custom.UnauthorizedException;
 import io.grpc.Context;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -105,12 +108,23 @@ public class ChatController extends BaseController {
                     + "at most 20 COMPLETED documents of the session's knowledge base; empty or absent means the "
                     + "whole knowledge base.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "JSON answer, or SSE stream whose terminal event is `complete` or `error`"),
-            @ApiResponse(responseCode = "400", description = "VALIDATION_ERROR, INVALID_DOCUMENT_SCOPE, or INVALID_REQUEST"),
+            @ApiResponse(responseCode = "200", description = "JSON answer, or SSE stream whose terminal event is `complete` or `error`",
+                    content = {
+                            @Content(mediaType = "application/json",
+                                    schema = @Schema(implementation = ChatDtos.AssistantMessageResponse.class)),
+                            @Content(mediaType = "text/event-stream",
+                                    schema = @Schema(type = "string",
+                                            description = "SSE frames: content, reset, complete, error, keepalive comments."))
+                    }),
+            @ApiResponse(responseCode = "400", description = "VALIDATION_ERROR, INVALID_DOCUMENT_SCOPE, or INVALID_REQUEST",
+                    content = @Content(schema = @Schema(implementation = ChatErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "SESSION_NOT_FOUND — the session id, even when an "
-                    + "Idempotency-Key replays a different session"),
-            @ApiResponse(responseCode = "409", description = "IDEMPOTENCY_KEY_REUSED, MESSAGE_IN_PROGRESS, or KNOWLEDGE_BASE_CHANGED"),
-            @ApiResponse(responseCode = "502", description = "MODEL_PROVIDER_ERROR — the inference pipeline failed mid-answer")
+                    + "Idempotency-Key replays a different session",
+                    content = @Content(schema = @Schema(implementation = ChatErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "IDEMPOTENCY_KEY_REUSED, MESSAGE_IN_PROGRESS, or KNOWLEDGE_BASE_CHANGED",
+                    content = @Content(schema = @Schema(implementation = ChatErrorResponse.class))),
+            @ApiResponse(responseCode = "502", description = "MODEL_PROVIDER_ERROR — the inference pipeline failed mid-answer",
+                    content = @Content(schema = @Schema(implementation = ChatErrorResponse.class)))
     })
     @PostMapping("/sessions/{sessionId}/messages")
     public ResponseEntity<Object> submit(

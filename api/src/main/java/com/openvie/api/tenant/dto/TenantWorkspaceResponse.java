@@ -14,26 +14,31 @@
 
 package com.openvie.api.tenant.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import java.util.UUID;
 
+@Schema(description = "Workspace, default knowledge base and default chatbot resolved for the caller's tenant.")
 public record TenantWorkspaceResponse(
-        UUID tenantId,
-        KnowledgeBaseWorkspace knowledgeBase,
-        ChatbotWorkspace chatbot
+        @Schema(description = "Tenant/workspace id.") UUID tenantId,
+        @Schema(description = "Active knowledge base bound to the workspace.") KnowledgeBaseWorkspace knowledgeBase,
+        @Schema(description = "Active chatbot bound to the workspace.") ChatbotWorkspace chatbot
 ) {
+    @Schema(description = "Knowledge base summary.")
     public record KnowledgeBaseWorkspace(
-            UUID id,
-            String name,
-            String slug,
-            String defaultLocale
+            @Schema(description = "Knowledge base id.") UUID id,
+            @Schema(description = "Knowledge base name.") String name,
+            @Schema(description = "Knowledge base slug.") String slug,
+            @Schema(description = "Default locale.") String defaultLocale
     ) {
     }
 
+    @Schema(description = "Chatbot summary.")
     public record ChatbotWorkspace(
-            UUID id,
-            String displayName,
-            String defaultLocale,
-            String welcomeMessage
+            @Schema(description = "Chatbot id.") UUID id,
+            @Schema(description = "Chatbot display name.") String displayName,
+            @Schema(description = "Default locale.") String defaultLocale,
+            @Schema(description = "Welcome message shown to users.") String welcomeMessage
     ) {
     }
 }

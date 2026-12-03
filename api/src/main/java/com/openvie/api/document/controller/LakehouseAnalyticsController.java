@@ -16,6 +16,12 @@ package com.openvie.api.document.controller;
 
 import com.openvie.api.common.controller.BaseController;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -36,6 +42,7 @@ import java.util.UUID;
  * adhering to DX-OS principle (i) without placing load on the operational PostgreSQL database.
  */
 @Tag(name = "Lakehouse Analytics", description = "DuckDB-powered Lakehouse OLAP queries and aggregate analytics")
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/v1/analytics/lakehouse")
 @Slf4j(topic = "LAKEHOUSE-CONTROLLER")
@@ -51,6 +58,14 @@ public class LakehouseAnalyticsController extends BaseController {
     }
 
     @Operation(summary = "Check Lakehouse and DuckDB engine health")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Lakehouse health payload.",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(type = "object"))),
+            @ApiResponse(responseCode = "503", description = "Lakehouse engine is unavailable.",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(type = "object")))
+    })
     @GetMapping("/health")
     public ResponseEntity<String> getHealth() {
         try {
@@ -69,9 +84,14 @@ public class LakehouseAnalyticsController extends BaseController {
     }
 
     @Operation(summary = "Execute analytical read-only SQL query over Lakehouse Parquet partitions")
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+            description = "Read-only analytical query body; the server injects the caller's tenant id.",
+            required = true,
+            content = @Content(schema = @Schema(type = "object")))
     @PostMapping(value = "/query", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> executeQuery(
             HttpServletRequest request,
+            @Parameter(description = "Lakehouse dataset name.", example = "chat_analytics")
             @RequestParam(defaultValue = "chat_analytics") String dataset,
             @RequestBody Map<String, Object> body) {
         UUID tenantId = getTenantId(request);

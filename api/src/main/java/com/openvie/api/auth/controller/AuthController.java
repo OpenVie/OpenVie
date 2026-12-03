@@ -24,6 +24,7 @@ import com.openvie.api.auth.dto.response.InvitationValidationResponse;
 import com.openvie.api.auth.dto.response.WorkspaceSummaryResponse;
 import com.openvie.api.auth.service.AuthService;
 import com.openvie.api.common.controller.BaseController;
+import com.openvie.api.common.exception.ErrorResponse;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.openvie.api.common.exception.custom.UnauthorizedException;
 import com.openvie.api.tenant.api.TenantIdentityApi;
@@ -86,6 +87,11 @@ public class AuthController extends BaseController {
 
     @Operation(summary = "Password login", description = "Exchanges email and password for the internal credential pair; "
             + "the refresh token rides an HttpOnly cookie. Public endpoint.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Credential pair and resolved identity."),
+            @ApiResponse(responseCode = "401", description = "Invalid email or password.",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(
             @Valid @RequestBody LoginRequest request,

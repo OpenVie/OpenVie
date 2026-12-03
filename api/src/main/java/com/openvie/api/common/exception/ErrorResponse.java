@@ -14,6 +14,7 @@
 
 package com.openvie.api.common.exception;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -21,10 +22,16 @@ import java.time.LocalDateTime;
 
 @Getter
 @Builder
+@Schema(description = "Standard error body used by most API endpoints.")
 public class ErrorResponse {
+    @Schema(description = "Server timestamp when the error was produced.")
     private LocalDateTime timestamp;
+    @Schema(description = "HTTP status code.", example = "400")
     private int status;
+    @Schema(description = "Request path that failed.", example = "/api/v1/bizapps")
     private String path;
+    @Schema(description = "HTTP reason phrase or error category.", example = "Bad Request")
     private String error;
+    @Schema(description = "Validation message or error detail; may be a string, list or object.")
     private Object message;
 }
