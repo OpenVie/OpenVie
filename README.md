@@ -7,7 +7,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/OpenVie/OpenVie/actions/workflows/ci.yml"><img src="https://github.com/OpenVie/OpenVie/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="Apache 2.0"></a>
   <a href="https://discord.gg/zbQbA8GqW"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&amp;logoColor=white" alt="Discord"></a>
 </p>
