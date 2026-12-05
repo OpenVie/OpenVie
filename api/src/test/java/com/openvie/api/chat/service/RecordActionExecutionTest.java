@@ -27,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.util.*;
 
@@ -113,6 +114,18 @@ class RecordActionExecutionTest {
         assertEquals("crm", cmd.appKind());
         assertEquals("leads", cmd.entity());
         assertEquals("Nguyễn Văn An", cmd.payload().get("name"));
+    }
+
+    @Test
+    void apiKeyScopesCannotExecuteAnotherAppsRecordAction() {
+        Map<String, Object> fields = Map.of("name", "Nguyễn Văn An");
+        ChatMessage msg = createRecordActionMessage("bizapp.record.create", "crm", "leads", fields);
+        when(messageRepository.findById(messageId)).thenReturn(Optional.of(msg));
+
+        assertThrows(AccessDeniedException.class, () -> service.executeAction(tenantId, orgId, actorId,
+                "ORG_OWNER", messageId.toString(), actionId, List.of("bizapp:leave-request")));
+
+        verifyNoInteractions(bizAppRuntimeApi);
     }
 
     @Test

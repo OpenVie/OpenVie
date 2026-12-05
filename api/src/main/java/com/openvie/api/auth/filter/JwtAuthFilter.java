@@ -31,6 +31,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import com.openvie.api.auth.service.JwtService;
 import com.openvie.api.common.security.AppUserDetailsService;
 import com.openvie.api.integration.api.ApiKeyAuthenticator;
+import com.openvie.api.integration.api.ApiKeyAuthenticator.ApiKeyAuthentication;
 import com.openvie.api.tenant.api.TenantIdentityApi;
 import com.openvie.api.tenant.api.TenantIdentityApi.MembershipSnapshot;
 import com.openvie.api.tenant.api.WorkspaceRole;
@@ -141,10 +142,14 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     FilterChain filterChain
   ) throws ServletException, IOException {
     try {
-      MembershipSnapshot membership = apiKeyService.authenticate(token);
-      if (membership == null) {
+      ApiKeyAuthentication authentication = apiKeyService.authenticateDetailed(token);
+      if (authentication == null) {
         sendErrorResponse(response, HttpStatus.UNAUTHORIZED, "Invalid API key");
         return;
+      }
+      MembershipSnapshot membership = authentication.membership();
+      if (!authentication.scopes().isEmpty()) {
+        request.setAttribute("apiKeyScopes", authentication.scopes());
       }
       establishPrincipal(request, membership, membership.workspaceRole(),
               "api-key:" + membership.userId());

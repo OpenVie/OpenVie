@@ -16,6 +16,8 @@ package com.openvie.api.integration.api;
 
 import com.openvie.api.tenant.api.TenantIdentityApi.MembershipSnapshot;
 
+import java.util.List;
+
 /**
  * Published boundary for authenticating an {@code ovk_...} machine credential.
  *
@@ -29,4 +31,21 @@ public interface ApiKeyAuthenticator {
      *         when the presented key is missing, expired, revoked, or invalid
      */
     MembershipSnapshot authenticate(String presented);
+
+    /**
+     * Full authentication result: live membership plus the optional BizApp
+     * scope list. Implementations that predate scopes fall back to an
+     * unrestricted key.
+     */
+    default ApiKeyAuthentication authenticateDetailed(String presented) {
+        MembershipSnapshot membership = authenticate(presented);
+        return membership == null ? null : new ApiKeyAuthentication(membership, List.of());
+    }
+
+    /** Authenticated key principal for one request. */
+    record ApiKeyAuthentication(MembershipSnapshot membership, List<String> scopes) {
+        public ApiKeyAuthentication {
+            scopes = scopes == null ? List.of() : List.copyOf(scopes);
+        }
+    }
 }

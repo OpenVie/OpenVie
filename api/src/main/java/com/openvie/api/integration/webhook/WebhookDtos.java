@@ -71,6 +71,7 @@ public final class WebhookDtos {
             @JsonProperty("event_type") String eventType,
             String status,
             int attemptCount,
+            @JsonProperty("replay_count") int replayCount,
             @JsonProperty("last_http_status") Integer lastHttpStatus,
             String lastError,
             LocalDateTime createdAt,

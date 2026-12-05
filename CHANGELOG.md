@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Reference-safe renames**: renaming an entity, field or block rewrites the references the validator resolves by name — `ref` fields, report views, knowledge projection, notify recipients/templates, sink mappings, schedule selections, body templates, hooks, UI views/layout, assistant knowledge links and, for field renames, `{field}` placeholders in conversational examples.
 - **Six bundled BizApps**: leave request, expense claim, asset register, purchase request, vendor register and internal service desk, each with RBAC, conversational actions, declarative reports and knowledge projection where appropriate.
 - **Composer coverage**: component tests cover the settings panel, entity/block inspectors, typed param widgets, views editor and report builder; end-to-end tests cover MQTT authoring, settings/RBAC, advanced field options and inspector persistence across undo/redo.
+- **Idempotent BizApp record create**: `POST /bizapp-data/{kind}/{entity}` accepts an `Idempotency-Key`; a replay with the same payload returns the current record with `200` and `Idempotent-Replay: true`, a different payload returns `409`, and hooks/audit/events run only once.
+- **Optimistic concurrency for records**: `bizapp_records.version` is exposed on every record and as `ETag`; PATCH accepts `If-Match` and answers `412` on a stale token.
+- **Webhook delivery replay**: owners can re-queue a `DEAD` delivery without changing its event id or payload; `replay_count` and audit metadata record the requeue.
+- **Configurable webhook retry/timeouts**: `app.webhooks.max-attempts`, `backoff-base-seconds`, `backoff-multiplier`, `max-backoff-seconds`, `connect-timeout-seconds`, `http-timeout-seconds`.
+- **BizApp event versioning**: `record.created|updated|archived|restored|submitted|decided` payloads carry `data.record_version`.
+- **API key scopes**: optional `scopes` on `POST /admin/api-keys` (`bizapp:<kind>`, `bizapp:<kind>:<entity>`, `bizapp:*`, `*`) narrow a machine key to the matching BizApp data/report surfaces.
+- **Connector circuit breaker**: per-instance fast-fail after repeated transient failures to one outbound host (`app.bizapps.connectors.circuit-breaker.*`).
 
 ### Changed
 - **External Call contract and palette**: the block schema now declares the MQTT addressing and the full connector param surface (`auth`, `sink`, `schedule`, `timeout`, `retry`, `egress`) the backend already accepts, adds `HEAD`, and defaults new blocks to `protocol: http`.
@@ -22,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Report builder**: views now edit the report limit, engine and metric aliases; renaming an alias moves every `orderBy.by` that referenced the old alias in the same edit.
 - **Composer ergonomics**: the inspector stays open across undo/redo and re-resolves the selected node after the manifest is replaced; narrow screens scroll the palette/canvas/inspector horizontally instead of clipping the inspector.
 - **Navigation**: removed the unused `beta` badge from Apps and Marketplace, matching the rest of the sidebar.
+- **BizApp record responses** add `version`; webhook delivery views add `replay_count`.
+- **Webhook retry defaults** remain 5 attempts with 30 s → 32 m backoff.
 
 ### Removed
 - **Unsupported `ocrEnabled` knowledge-base param**: the contract and composer no longer advertise it; the block inspector warns when a stored manifest still carries it and offers a delete action.
@@ -33,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Docs
 - **Swagger/OpenAPI coverage**: added the missing bearer requirement to the draft, lakehouse and tenant controllers; documented every generated query/path/header parameter with descriptions and examples; added common `400/401/403/429/500` responses backed by the `ErrorResponse` and `ChatErrorResponse` schemas; declared binary document download/media content and JSON/SSE chat response content; documented the auth, invitation, workspace, tenant and draft DTOs; and documented API-key (`ovk_...`) authentication in the security scheme. A generated-document test pins the shared parameters, security requirements, schemas, media types and tag order, with BizApp sections ahead of Documents.
+- **OpenAPI response headers**: record GET/create/patch now declare `ETag`, and the idempotent create response declares `Idempotent-Replay`; the generated-document test asserts all four.
+- **Integration guide** covers idempotent creates, `If-Match`, API key scopes, webhook replay, and configurable retry; the BizApp reference documents record versions and the new headers.
 
 ## [v1.1.1] — 2026-11-29
 

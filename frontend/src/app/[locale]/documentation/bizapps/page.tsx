@@ -79,7 +79,7 @@ export default async function BizAppsDocumentationPage({ params }: PageProps) {
 
       <DocSection id="manifest" title={sections.manifest}>
         <div className="overflow-x-auto">
-          <pre className={pre}>{t("manifestExampleCode")}</pre>
+          <pre className={pre}>{t.raw("manifestExampleCode")}</pre>
         </div>
         <p className="mt-3 text-[var(--ov-docs-muted)]">{t("manifestNotes")}</p>
         <BulletList>

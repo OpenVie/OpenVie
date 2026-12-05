@@ -67,6 +67,10 @@ public class WebhookDelivery extends BaseEntity {
     @Column(name = "attempt_count", nullable = false)
     private int attemptCount;
 
+    /** Owner-triggered re-queues of a DEAD delivery. */
+    @Column(name = "replay_count", nullable = false)
+    private int replayCount;
+
     @Column(name = "next_attempt_at", nullable = false)
     private LocalDateTime nextAttemptAt = LocalDateTime.now();
 

@@ -32,9 +32,12 @@ import com.openvie.api.bizapp.service.block.ExternalCallBlock;
 import com.openvie.api.bizapp.service.block.NotifyBlock;
 import com.openvie.api.bizapp.service.block.WebhookOutBlock;
 import com.openvie.api.bizapp.service.storage.BizAppStorageStore;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import com.openvie.api.common.enums.LogAction;
 import com.openvie.api.common.exception.custom.BadRequestException;
 import com.openvie.api.common.exception.custom.ConflictException;
+import com.openvie.api.common.exception.custom.PreconditionFailedException;
 import com.openvie.api.common.exception.custom.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -44,12 +47,18 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 /**
  * The BizApp record data plane: manifest-validated CRUD per installed app,
@@ -73,6 +82,17 @@ public class BizAppRecordService {
 
     /** Page size the storage layer caps at; export walks pages of this size. */
     private static final int PAGE_SIZE = 100;
+
+    /** Idempotency keys are opaque, bounded, and safe to echo in logs/headers. */
+    private static final Pattern IDEMPOTENCY_KEY = Pattern.compile("[A-Za-z0-9._:-]{8,128}");
+
+    /** Canonical JSON (sorted map keys) for a stable create-payload fingerprint. */
+    private static final ObjectMapper HASH_MAPPER = new ObjectMapper()
+            .configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
+
+    /** Result of a create: the record plus whether it was an idempotent replay. */
+    public record CreateOutcome(RecordView record, boolean idempotentReplay) {
+    }
 
     /** The manifest capability a data-plane call is fenced on. */
     private enum Capability {
@@ -145,10 +165,60 @@ public class BizAppRecordService {
     @Transactional
     public RecordView create(UUID tenantId, UUID userId, String role, String appKind,
             String entity, Map<String, Object> payload) {
+        return create(tenantId, userId, role, appKind, entity, payload, null).record();
+    }
+
+    /**
+     * Manifest-validated create with optional Idempotency-Key semantics.
+     *
+     * <p>The key is scoped to one tenant/app/entity and hashed into the existing
+     * {@code dedupe_key} index. A replay with the same original payload returns
+     * the current record without re-running hooks, audit, projection, or
+     * webhook publication; a different payload is a 409.
+     */
+    @Transactional
+    public CreateOutcome create(UUID tenantId, UUID userId, String role, String appKind,
+            String entity, Map<String, Object> payload, String idempotencyKey) {
         BizAppInstallation installation = activeInstallation(tenantId, appKind, entity, role, Capability.WRITE);
         Manifest manifest = manifestParser.parse(installation.getManifest());
-
         Map<String, Object> clean = payloadValidator.sanitize(manifest, entity, payload, true);
+
+        if (idempotencyKey == null) {
+            BizAppRecord saved = persistCreate(tenantId, userId, role, appKind, entity,
+                    installation, manifest, clean, null, null);
+            return new CreateOutcome(toView(saved, manifest), false);
+        }
+
+        String key = normalizeIdempotencyKey(idempotencyKey);
+        String keyHash = sha256Hex(key);
+        String requestHash = payloadHash(clean);
+        recordRepository.lockDedupeKey(tenantId + "|" + appKind + "|" + entity + "|" + keyHash);
+
+        Optional<BizAppRecord> existing = recordRepository
+                .findByTenantIdAndAppKindAndEntityAndDedupeKey(tenantId, appKind, entity, keyHash);
+        if (existing.isPresent()) {
+            BizAppRecord record = existing.get();
+            if ("ARCHIVED".equalsIgnoreCase(record.getStatus())) {
+                throw new ConflictException(
+                        "Idempotency-Key was already used by an archived record; use a new key");
+            }
+            if (!Objects.equals(requestHash, record.getIdempotencyHash())) {
+                throw new ConflictException(
+                        "Idempotency-Key was already used with a different payload");
+            }
+            log.info("Idempotent replay key={} app={} entity={} record={}",
+                    keyHash.substring(0, 12), appKind, entity, record.getId());
+            return new CreateOutcome(toView(record, manifest), true);
+        }
+
+        BizAppRecord saved = persistCreate(tenantId, userId, role, appKind, entity,
+                installation, manifest, clean, keyHash, requestHash);
+        return new CreateOutcome(toView(saved, manifest), false);
+    }
+
+    private BizAppRecord persistCreate(UUID tenantId, UUID userId, String role, String appKind,
+            String entity, BizAppInstallation installation, Manifest manifest,
+            Map<String, Object> clean, String dedupeKey, String idempotencyHash) {
         BizAppRecord record = new BizAppRecord();
         record.setOrgId(installation.getOrgId());
         record.setTenantId(tenantId);
@@ -158,23 +228,70 @@ public class BizAppRecordService {
         record.setStatus("ACTIVE");
         record.setCreatedBy(userId);
         record.setRuntime(Map.of());
+        record.setDedupeKey(dedupeKey);
+        record.setIdempotencyHash(idempotencyHash);
         BizAppRecord saved = storageRouter.route(appKind, entity).save(record);
+        recordRepository.flush();
 
         runtime.audit(tenantId, userId, LogAction.BIZAPP_RECORD_CREATED, "bizapp_record", saved.getId(),
                 Map.of("app", appKind, "entity", entity));
         runHooks(manifest, installation, saved, "onCreate", userId, role);
         publishRecordEvent(tenantId, installation, manifest, saved, "record.created",
                 Map.of("created_by", userId.toString()));
-        return toView(saved, manifest);
+        return saved;
+    }
+
+    private String normalizeIdempotencyKey(String raw) {
+        String key = raw == null ? "" : raw.trim();
+        if (!IDEMPOTENCY_KEY.matcher(key).matches()) {
+            throw new BadRequestException(
+                    "Idempotency-Key must be 8-128 characters of letters, digits, '.', '_', ':' or '-'");
+        }
+        return key;
+    }
+
+    private String payloadHash(Map<String, Object> payload) {
+        try {
+            return sha256Hex(HASH_MAPPER.writeValueAsBytes(payload));
+        } catch (Exception exception) {
+            throw new IllegalStateException("Could not fingerprint the create payload", exception);
+        }
+    }
+
+    private String sha256Hex(String value) {
+        return sha256Hex(value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private String sha256Hex(byte[] value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value));
+        } catch (Exception exception) {
+            throw new IllegalStateException("SHA-256 is unavailable", exception);
+        }
     }
 
     @Transactional
     public RecordView update(UUID tenantId, UUID userId, String role, String appKind,
             String entity, UUID recordId, Map<String, Object> payload) {
+        return update(tenantId, userId, role, appKind, entity, recordId, payload, null);
+    }
+
+    /**
+     * Patch with an optional optimistic-concurrency token. When {@code If-Match}
+     * is supplied, a stale version fails fast with 412 before any hook runs; JPA
+     * still catches the remaining concurrent-commit window.
+     */
+    @Transactional
+    public RecordView update(UUID tenantId, UUID userId, String role, String appKind,
+            String entity, UUID recordId, Map<String, Object> payload, Long expectedVersion) {
         BizAppInstallation installation = activeInstallation(tenantId, appKind, entity, role, Capability.WRITE);
         BizAppRecord record = resolveForEntity(tenantId, appKind, entity, recordId);
         if ("ARCHIVED".equalsIgnoreCase(record.getStatus())) {
             throw new BadRequestException("Archived records must be restored before editing");
+        }
+        if (expectedVersion != null && expectedVersion.longValue() != record.getVersion()) {
+            throw new PreconditionFailedException(
+                    "Record version " + record.getVersion() + " does not match If-Match " + expectedVersion);
         }
         Manifest manifest = manifestParser.parse(installation.getManifest());
         payload.keySet().forEach(key -> {
@@ -190,6 +307,7 @@ public class BizAppRecordService {
         record.setRuntime(withDecisionReset(record));
         record.setUpdatedBy(userId);
         BizAppRecord saved = storageRouter.route(appKind, entity).save(record);
+        recordRepository.flush();
 
         runtime.audit(tenantId, userId, LogAction.BIZAPP_RECORD_UPDATED, "bizapp_record", saved.getId(),
                 Map.of("app", appKind, "entity", entity, "fields", clean.keySet()));
@@ -216,6 +334,7 @@ public class BizAppRecordService {
         record.setArchivedBy(userId);
         record.setUpdatedBy(userId);
         BizAppRecord saved = storageRouter.route(appKind, entity).save(record);
+        recordRepository.flush();
         runtime.audit(tenantId, userId, LogAction.BIZAPP_RECORD_ARCHIVED, "bizapp_record", recordId,
                 Map.of("app", appKind, "entity", entity, "archivedAt",
                         String.valueOf(saved.getArchivedAt())));
@@ -244,6 +363,7 @@ public class BizAppRecordService {
         record.setArchivedBy(null);
         record.setUpdatedBy(userId);
         BizAppRecord saved = storageRouter.route(appKind, entity).save(record);
+        recordRepository.flush();
         runtime.audit(tenantId, userId, LogAction.BIZAPP_RECORD_RESTORED, "bizapp_record", recordId,
                 Map.of("app", appKind, "entity", entity));
         publishRecordEvent(tenantId, installation, manifest, saved, "record.restored",
@@ -300,6 +420,7 @@ public class BizAppRecordService {
         runtimeState.put("decision", decisionState);
         record.setRuntime(runtimeState);
         storageRouter.route(record.getAppKind(), record.getEntity()).save(record);
+        recordRepository.flush();
 
         UUID decidedBy = asUuid(decisionState.get("decidedBy"));
         UUID auditor = decidedBy != null ? decidedBy : record.getCreatedBy();
@@ -308,6 +429,7 @@ public class BizAppRecordService {
 
         Map<String, Object> decidedData = new LinkedHashMap<>(eventData == null ? Map.of() : eventData);
         decidedData.putIfAbsent("entity", record.getEntity());
+        decidedData.put("record_version", record.getVersion());
         if (decidedBy != null) {
             decidedData.put("decided_by", decidedBy.toString());
         }
@@ -514,6 +636,7 @@ public class BizAppRecordService {
         record.setRuntime(runtimeState);
         record.setUpdatedBy(actorId);
         storageRouter.route(record.getAppKind(), record.getEntity()).save(record);
+        recordRepository.flush();
 
         runtime.audit(record.getTenantId(), actorId, LogAction.BIZAPP_RECORD_SUBMITTED, "bizapp_record",
                 record.getId(), Map.of("app", record.getAppKind(), "entity", record.getEntity(),
@@ -531,9 +654,12 @@ public class BizAppRecordService {
     private void publishRecordEvent(UUID tenantId, BizAppInstallation installation, Manifest manifest,
             BizAppRecord record, String eventSuffix, Map<String, Object> extra) {
         String eventType = "bizapp." + installation.getKind() + "." + eventSuffix;
-        runtime.lifecycle(installation.getOrgId(), tenantId, eventType, record.getId(), extra);
+        Map<String, Object> data = new LinkedHashMap<>(extra == null ? Map.of() : extra);
+        data.putIfAbsent("entity", record.getEntity());
+        data.put("record_version", record.getVersion());
+        runtime.lifecycle(installation.getOrgId(), tenantId, eventType, record.getId(), data);
         if (webhookEventEnabled(manifest, eventSuffix)) {
-            runtime.webhook(installation.getOrgId(), tenantId, eventType, record.getId(), extra);
+            runtime.webhook(installation.getOrgId(), tenantId, eventType, record.getId(), data);
         }
     }
 
@@ -751,6 +877,7 @@ public class BizAppRecordService {
                 record.getCreatedAt(),
                 record.getUpdatedAt(),
                 record.getArchivedAt(),
-                record.getArchivedBy());
+                record.getArchivedBy(),
+                record.getVersion());
     }
 }

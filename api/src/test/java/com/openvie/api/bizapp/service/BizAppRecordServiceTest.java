@@ -35,6 +35,7 @@ import com.openvie.api.bizapp.service.storage.BizAppStorageRouter;
 import com.openvie.api.bizapp.service.storage.BizAppStorageStore;
 import com.openvie.api.common.enums.LogAction;
 import com.openvie.api.common.exception.custom.ConflictException;
+import com.openvie.api.common.exception.custom.PreconditionFailedException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -45,14 +46,20 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -319,6 +326,30 @@ class BizAppRecordServiceTest {
     }
 
     @Test
+    void updateRejectsAStaleIfMatchVersion() {
+        BizAppRecord record = pendingRecord(null);
+        record.setVersion(3);
+        when(store.findById(tenantId, KIND, recordId)).thenReturn(Optional.of(record));
+
+        assertThrows(PreconditionFailedException.class, () -> service.update(tenantId, memberId,
+                "MEMBER", KIND, ENTITY, recordId, Map.of("reason", "edited"), 2L));
+        verify(store, never()).save(record);
+    }
+
+    @Test
+    void updateAcceptsTheCurrentIfMatchVersion() {
+        BizAppRecord record = pendingRecord(null);
+        record.setVersion(3);
+        when(store.findById(tenantId, KIND, recordId)).thenReturn(Optional.of(record));
+
+        RecordView view = service.update(tenantId, memberId, "MEMBER", KIND, ENTITY, recordId,
+                Map.of("reason", "edited"), 3L);
+
+        assertEquals(3L, view.version());
+        verify(store).save(record);
+    }
+
+    @Test
     void submitRejectsARoleWithoutSubmitCapability() {
         BizAppRecord record = pendingRecord(null);
         record.setRuntime(Map.of());
@@ -328,6 +359,80 @@ class BizAppRecordServiceTest {
         // to the explicit list, which excludes it.
         assertThrows(org.springframework.security.access.AccessDeniedException.class,
                 () -> service.submit(tenantId, adminId, "WORKSPACE_ADMIN", KIND, ENTITY, recordId));
+    }
+
+    @Test
+    void createWithIdempotencyKeyReplaysWithoutRepeatingAuditOrHooks() {
+        when(approvalExecutor.execute(any(BlockSpec.class), any(BlockContext.class)))
+                .thenReturn(new BlockResult("proc-1"));
+        when(store.save(any(BizAppRecord.class))).thenAnswer(invocation -> {
+            BizAppRecord row = invocation.getArgument(0);
+            if (row.getId() == null) {
+                row.setId(recordId);
+            }
+            return row;
+        });
+        when(recordRepository.findByTenantIdAndAppKindAndEntityAndDedupeKey(
+                any(), anyString(), anyString(), anyString())).thenReturn(Optional.empty());
+        org.mockito.ArgumentCaptor<BizAppRecord> saved = org.mockito.ArgumentCaptor.forClass(BizAppRecord.class);
+        String key = "key-12345678";
+        Map<String, Object> payload = Map.of("reason", "sick leave");
+
+        BizAppRecordService.CreateOutcome first = service.create(tenantId, memberId, "MEMBER",
+                KIND, ENTITY, payload, key);
+        assertFalse(first.idempotentReplay());
+        verify(store, atLeastOnce()).save(saved.capture());
+        assertNotNull(saved.getValue().getDedupeKey());
+        assertNotNull(saved.getValue().getIdempotencyHash());
+
+        when(recordRepository.findByTenantIdAndAppKindAndEntityAndDedupeKey(
+                tenantId, KIND, ENTITY, saved.getValue().getDedupeKey()))
+                .thenReturn(Optional.of(saved.getValue()));
+        clearInvocations(runtime, approvalExecutor, notifyExecutor, store);
+
+        BizAppRecordService.CreateOutcome replay = service.create(tenantId, memberId, "MEMBER",
+                KIND, ENTITY, payload, key);
+
+        assertTrue(replay.idempotentReplay());
+        assertEquals(first.record().id(), replay.record().id());
+        verifyNoInteractions(runtime);
+        verifyNoInteractions(approvalExecutor);
+        verifyNoInteractions(store);
+    }
+
+    @Test
+    void createWithIdempotencyKeyRejectsADifferentPayload() {
+        when(recordRepository.findByTenantIdAndAppKindAndEntityAndDedupeKey(
+                any(), anyString(), anyString(), anyString())).thenReturn(Optional.empty());
+        org.mockito.ArgumentCaptor<BizAppRecord> saved = org.mockito.ArgumentCaptor.forClass(BizAppRecord.class);
+        String key = "key-87654321";
+        service.create(tenantId, memberId, "MEMBER", KIND, ENTITY,
+                Map.of("reason", "sick leave"), key);
+        verify(store, atLeastOnce()).save(saved.capture());
+        when(recordRepository.findByTenantIdAndAppKindAndEntityAndDedupeKey(
+                tenantId, KIND, ENTITY, saved.getValue().getDedupeKey()))
+                .thenReturn(Optional.of(saved.getValue()));
+
+        assertThrows(ConflictException.class, () -> service.create(tenantId, memberId, "MEMBER",
+                KIND, ENTITY, Map.of("reason", "different"), key));
+    }
+
+    @Test
+    void createWithIdempotencyKeyRejectsAnArchivedReplay() {
+        when(recordRepository.findByTenantIdAndAppKindAndEntityAndDedupeKey(
+                any(), anyString(), anyString(), anyString())).thenReturn(Optional.empty());
+        org.mockito.ArgumentCaptor<BizAppRecord> saved = org.mockito.ArgumentCaptor.forClass(BizAppRecord.class);
+        String key = "key-11112222";
+        service.create(tenantId, memberId, "MEMBER", KIND, ENTITY,
+                Map.of("reason", "sick leave"), key);
+        verify(store, atLeastOnce()).save(saved.capture());
+        saved.getValue().setStatus("ARCHIVED");
+        when(recordRepository.findByTenantIdAndAppKindAndEntityAndDedupeKey(
+                tenantId, KIND, ENTITY, saved.getValue().getDedupeKey()))
+                .thenReturn(Optional.of(saved.getValue()));
+
+        assertThrows(ConflictException.class, () -> service.create(tenantId, memberId, "MEMBER",
+                KIND, ENTITY, Map.of("reason", "sick leave"), key));
     }
 
     private void stubInstallation() {

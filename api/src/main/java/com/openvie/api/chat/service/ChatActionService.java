@@ -28,6 +28,7 @@ import com.openvie.api.common.enums.LogAction;
 import com.openvie.api.common.event.AuditLogEvent;
 import com.openvie.api.common.exception.custom.ConflictException;
 import com.openvie.api.common.exception.custom.ResourceNotFoundException;
+import com.openvie.api.common.security.ApiKeyScopes;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -105,6 +106,19 @@ public class ChatActionService {
             String callerRole,
             String messageId,
             UUID actionId
+    ) {
+        return executeAction(tenantId, orgId, actorId, callerRole, messageId, actionId, List.of());
+    }
+
+    @Transactional
+    public AssistantMessageResponse executeAction(
+            UUID tenantId,
+            UUID orgId,
+            UUID actorId,
+            String callerRole,
+            String messageId,
+            UUID actionId,
+            List<String> apiKeyScopes
     ) {
         if (!actionsEnabled) {
             throw new ResourceNotFoundException("BizApp actions are disabled on this installation");
@@ -188,6 +202,17 @@ public class ChatActionService {
             String appName = String.valueOf(action.getOrDefault("appName", appKind));
             int version = action.get("version") instanceof Number n ? n.intValue() : 1;
             String description = String.valueOf(action.getOrDefault("description", ""));
+
+            if (recordAction) {
+                String entity = action.get("entity") == null ? null : String.valueOf(action.get("entity"));
+                if (entity != null && (entity.isBlank() || "null".equalsIgnoreCase(entity))) {
+                    entity = null;
+                }
+                if (!ApiKeyScopes.allows(apiKeyScopes, appKind, entity)) {
+                    throw new AccessDeniedException(
+                            "API key is not scoped to " + appKind + (entity == null ? "" : "/" + entity));
+                }
+            }
 
             if (!SUPPORTED_ACTION_KINDS.contains(kind)) {
                 throw new ConflictException("Unsupported executable action kind: " + kind);

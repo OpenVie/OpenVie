@@ -18,6 +18,7 @@ import com.openvie.api.common.model.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -66,6 +67,15 @@ public class BizAppRecord extends BaseEntity {
     /** Incremental-connector identity (hex SHA-256); only connector sinks set it. */
     @Column(name = "dedupe_key", length = 64)
     private String dedupeKey;
+
+    /** SHA-256 of the original sanitized create payload for an Idempotency-Key. */
+    @Column(name = "idempotency_hash", length = 64)
+    private String idempotencyHash;
+
+    /** Optimistic-concurrency token, incremented by JPA on every update. */
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
 
     @Column(name = "created_by", nullable = false)
     private UUID createdBy;

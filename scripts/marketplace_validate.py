@@ -46,7 +46,7 @@ BLOCK_TYPES = {
 }
 FIELD_TYPES = {"string", "number", "boolean", "enum", "date", "ref"}
 ROLES = {"ORG_OWNER", "WORKSPACE_ADMIN", "MEMBER"}
-RBAC_KEYS = {"read", "write", "delete", "approve"}
+RBAC_KEYS = {"read", "write", "delete", "approve", "submit"}
 HOOK_KEYS = {"onCreate", "onUpdate", "onDecide"}
 VIEW_PREFIXES = {"registry", "form", "assistant", "report", "timeline"}
 ALLOWED_METRICS = {"count", "sum", "avg", "min", "max"}

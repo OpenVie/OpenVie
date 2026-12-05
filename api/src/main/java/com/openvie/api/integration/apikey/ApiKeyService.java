@@ -18,8 +18,10 @@ import com.openvie.api.common.enums.LogAction;
 import com.openvie.api.common.event.AuditLogEvent;
 import com.openvie.api.common.exception.custom.BadRequestException;
 import com.openvie.api.common.exception.custom.ResourceNotFoundException;
+import com.openvie.api.common.security.ApiKeyScopes;
 import com.openvie.api.integration.IntegrationCredentials;
 import com.openvie.api.integration.api.ApiKeyAuthenticator;
+import com.openvie.api.integration.api.ApiKeyAuthenticator.ApiKeyAuthentication;
 import com.openvie.api.tenant.api.TenantIdentityApi;
 import com.openvie.api.tenant.api.TenantIdentityApi.MembershipSnapshot;
 import lombok.RequiredArgsConstructor;
@@ -58,6 +60,12 @@ public class ApiKeyService implements ApiKeyAuthenticator {
         if (request.expiresAt() != null && !request.expiresAt().isAfter(LocalDateTime.now())) {
             throw new BadRequestException("Expiry must be in the future");
         }
+        List<String> scopes;
+        try {
+            scopes = ApiKeyScopes.normalize(request.scopes());
+        } catch (IllegalArgumentException invalidScope) {
+            throw new BadRequestException(invalidScope.getMessage());
+        }
         // Provisioning path owned by the org-account administration rules; it
         // validates that the workspace belongs to this same organization.
         TenantIdentityApi.IdentitySnapshot serviceUser = identityApi.provisionServiceAccount(
@@ -68,6 +76,7 @@ public class ApiKeyService implements ApiKeyAuthenticator {
         key.setUserId(serviceUser.userId());
         key.setName(request.name().trim());
         key.setRole(request.role());
+        key.setScopes(scopes.isEmpty() ? null : scopes);
         key.setCreatedBy(creatorId);
         key.setExpiresAt(request.expiresAt());
 
@@ -94,15 +103,23 @@ public class ApiKeyService implements ApiKeyAuthenticator {
     }
 
     /** Resolves the live membership of the key's service user; null when the key cannot authenticate. */
+    @Override
     @Transactional(readOnly = true)
     public MembershipSnapshot authenticate(String presented) {
+        ApiKeyAuthentication authentication = authenticateDetailed(presented);
+        return authentication == null ? null : authentication.membership();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ApiKeyAuthentication authenticateDetailed(String presented) {
         ApiKey key = findByPlaintext(presented);
         if (key == null) {
             return null;
         }
         MembershipSnapshot membership = identityApi.requireMembership(key.getUserId(), key.getTenantId());
         usageStamper.stampUsage(key.getId());
-        return membership;
+        return new ApiKeyAuthentication(membership, key.getScopes());
     }
 
     @Transactional(readOnly = true)
@@ -160,6 +177,7 @@ public class ApiKeyService implements ApiKeyAuthenticator {
                 key.getName(),
                 key.maskedKey(),
                 key.getRole(),
+                key.getScopes(),
                 key.getStatus(),
                 key.getCreatedAt(),
                 key.getLastUsedAt(),

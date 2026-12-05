@@ -41,9 +41,38 @@ curl -X POST "$BASE/api/v1/admin/api-keys" \
 - Use it as `Authorization: Bearer ovk_…`. Revoke with `DELETE /api/v1/admin/api-keys/{keyId}` —
   the key stops authenticating and its service account is suspended immediately.
 - List with `GET /api/v1/admin/api-keys` (secrets are always masked; only `keyPrefix` is shown).
+- `scopes` (optional) narrows a key to BizApp data: `bizapp:<kind>`, `bizapp:<kind>:<entity>`,
+  `bizapp:*` or `*`. An empty/absent list keeps the historical unrestricted behaviour. The auth filter
+  rejects out-of-scope `/bizapp*` calls and chat-proposed record actions with `403` before manifest RBAC
+  is evaluated.
+- `expiresAt` (optional) is enforced on every request. Rotate without downtime by creating the new key,
+  deploying it, then revoking the old one.
 
 > Keycloak client-credentials is not an OpenVie API credential: the realm export leaves service accounts
 > disabled for `openvie-backend`, and the API accepts only internal JWTs or `ovk_` API keys. Use an API key for M2M.
+
+### 2.1 Replay-safe creates and versioned updates
+
+`POST /api/v1/bizapp-data/{kind}/{entity}` accepts an optional `Idempotency-Key` (8–128 chars). The key is
+scoped to one workspace/app/entity and stored as a SHA-256 value:
+
+```bash
+curl -X POST "$BASE/api/v1/bizapp-data/customer-feedback/feedback" \
+  -H "Authorization: Bearer ovk_…" \
+  -H "Idempotency-Key: 7f1c9a2e-4b6d-4c1a-9e0f-3d2b1a0c9e8f" \
+  -H 'Content-Type: application/json' \
+  -d '{"payload":{"customer_name":"Lan","comment":"Fast delivery"}}'
+```
+
+- First call → `201 Created`; replay with the same payload → `200 OK` + `Idempotent-Replay: true`;
+  replay with a different payload → `409 Conflict`. Hooks, audit, projection and `record.created`
+  run only on the first create.
+- A key that points at an archived record is also `409`; use a new key to create a new record.
+- Without the header the endpoint keeps its existing non-idempotent behaviour.
+
+`PATCH /api/v1/bizapp-data/{kind}/{entity}/{recordId}` accepts `If-Match` with the `ETag`/`version`
+returned by GET, create, or the previous PATCH. A stale token returns `412 Precondition Failed` before
+hooks run. Omitting the header keeps last-write-wins; sending it is recommended for every integration.
 
 ## 3. Synchronous chat (server-to-server)
 
@@ -108,9 +137,17 @@ const ok = Math.abs(Date.now() / 1000 - Number(t)) < 300
 
 - Delivery: for `document.status.changed`, the outbox row is written in the same transaction as the domain
   change; workflow/BizApp events are journaled after commit by their bridges. An asynchronous dispatcher
-  retries with bounded backoff (30 s → 32 m, 5 attempts) and then moves the row to `DEAD`.
+  retries with bounded exponential backoff and then moves the row to `DEAD`:
+  `app.webhooks.max-attempts` (5), `backoff-base-seconds` (30), `backoff-multiplier` (4),
+  `max-backoff-seconds` (1920), plus `connect-timeout-seconds` (5) and `http-timeout-seconds` (10).
   Inspect with `GET /api/v1/admin/webhook-endpoints/{id}/deliveries`; send a test with
   `POST …/{id}/test`.
+- Replay a `DEAD` delivery with `POST /api/v1/admin/webhook-endpoints/{id}/deliveries/{deliveryId}/replay`
+  (owner only, `202`). The event id and signed payload stay unchanged, so receivers can keep deduping by
+  `X-OpenVie-Event-Id`; `replay_count` and the audit trail record the requeue.
+- BizApp events carry `data.record_version`, the record's optimistic-concurrency token. Delivery is
+  at-least-once and not globally ordered — ignore an event whose `record_version` is older than the one
+  already applied, or fetch the current record before deriving state.
 - `DELETE` on an endpoint stops delivery immediately (its outbox rows are discarded by cascade).
 
 ## 5. Workflow engine (generic BPMN)

@@ -114,6 +114,24 @@ public class WebhookController extends BaseController {
         return ResponseEntity.accepted().build();
     }
 
+    @Operation(summary = "Replay one DEAD delivery (owner)",
+            description = "Re-queues a DEAD event with its original event id and signed payload. Only DEAD "
+                    + "deliveries are eligible; the replay count is retained on the delivery row.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "202", description = "Delivery re-queued", useReturnTypeSchema = true),
+            @ApiResponse(responseCode = "403", description = "Only the organization owner may manage webhook endpoints"),
+            @ApiResponse(responseCode = "404", description = "Endpoint or delivery not found",
+                    content = @Content(schema = @Schema(implementation = com.openvie.api.common.exception.ErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "Delivery is not DEAD",
+                    content = @Content(schema = @Schema(implementation = com.openvie.api.common.exception.ErrorResponse.class)))
+    })
+    @PostMapping("/{endpointId}/deliveries/{deliveryId}/replay")
+    public ResponseEntity<WebhookDtos.WebhookDeliveryView> replay(
+            @PathVariable UUID endpointId, @PathVariable UUID deliveryId, HttpServletRequest request) {
+        return ResponseEntity.accepted().body(webhookService.replay(
+                getOrgId(request), getTenantId(request), getUserId(request), endpointId, deliveryId));
+    }
+
     @Operation(summary = "Delivery log of one endpoint (owner)",
             description = "The 20 most recent outbox rows: status (PENDING / DELIVERED / DEAD), attempt counts, "
                     + "last HTTP status, and errors — plus the event id used for receiver-side dedupe.")

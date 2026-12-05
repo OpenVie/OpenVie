@@ -14,6 +14,7 @@
 
 package com.openvie.api.integration.apikey;
 
+import com.openvie.api.common.exception.custom.BadRequestException;
 import com.openvie.api.testsupport.PostgresTestContainer;
 import com.openvie.api.tenant.enums.KnowledgeBaseStatus;
 import com.openvie.api.tenant.model.KnowledgeBase;
@@ -41,11 +42,13 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -151,7 +154,7 @@ class ApiKeyIntegrationTest {
     @Test
     void creationProvisionsAServiceMemberAndTheSessionScopesMatchAMember() {
         var created = apiKeyService.create(orgId, ownerId,
-                new ApiKeyDtos.CreateApiKeyRequest("Marketing site", workspaceId, "MEMBER", null));
+                new ApiKeyDtos.CreateApiKeyRequest("Marketing site", workspaceId, "MEMBER", null, null));
 
         assertTrue(created.key().startsWith("ovk_"), "secrets carry the ovk_ marker");
         assertTrue(created.key().length() >= 32, "secrets carry enough entropy to resist guessing");
@@ -166,7 +169,7 @@ class ApiKeyIntegrationTest {
     @Test
     void authenticateResolvesLiveMembershipAndRevocationKillsTheSession() {
         var created = apiKeyService.create(orgId, ownerId,
-                new ApiKeyDtos.CreateApiKeyRequest("Ops automation", workspaceId, "WORKSPACE_ADMIN", null));
+                new ApiKeyDtos.CreateApiKeyRequest("Ops automation", workspaceId, "WORKSPACE_ADMIN", null, null));
 
         MembershipSnapshot live = apiKeyService.authenticate(created.key());
         assertNotNull(live);
@@ -190,7 +193,7 @@ class ApiKeyIntegrationTest {
     @Test
     void headerAuthenticationReachesTheApiExactlyLikeAUserJwt() throws Exception {
         var created = apiKeyService.create(orgId, ownerId,
-                new ApiKeyDtos.CreateApiKeyRequest("Integration key", workspaceId, "MEMBER", null));
+                new ApiKeyDtos.CreateApiKeyRequest("Integration key", workspaceId, "MEMBER", null, null));
 
         // Member-reachable listing: the key behaves exactly like a user JWT.
         mockMvc.perform(get("/api/v1/documents")
@@ -206,7 +209,7 @@ class ApiKeyIntegrationTest {
     @Test
     void unknownSecretsExpireInsteadOfAuthenticating() {
         var created = apiKeyService.create(orgId, ownerId,
-                new ApiKeyDtos.CreateApiKeyRequest("Expiring key", workspaceId, "MEMBER", null));
+                new ApiKeyDtos.CreateApiKeyRequest("Expiring key", workspaceId, "MEMBER", null, null));
         assertNotNull(apiKeyService.authenticate(created.key()));
 
         transactions.executeWithoutResult(status -> {
@@ -217,6 +220,24 @@ class ApiKeyIntegrationTest {
 
         assertNull(apiKeyService.authenticate("ovk_totallyunknowncredentialvalue"),
                 "plausible but unknown secrets resolve to null");
+    }
+
+    @Test
+    void scopedKeysPersistAndExposeTheirBizAppScopes() {
+        var created = apiKeyService.create(orgId, ownerId,
+                new ApiKeyDtos.CreateApiKeyRequest("Scoped automation", workspaceId, "MEMBER",
+                        List.of("bizapp:crm", "bizapp:leave-request:leave_requests"), null));
+
+        assertEquals(List.of("bizapp:crm", "bizapp:leave-request:leave_requests"),
+                created.keyView().scopes());
+        var authentication = apiKeyService.authenticateDetailed(created.key());
+        assertNotNull(authentication);
+        assertEquals(List.of("bizapp:crm", "bizapp:leave-request:leave_requests"),
+                authentication.scopes());
+
+        assertThrows(BadRequestException.class, () -> apiKeyService.create(orgId, ownerId,
+                new ApiKeyDtos.CreateApiKeyRequest("Bad scope", workspaceId, "MEMBER",
+                        List.of("crm"), null)));
     }
 
     private static String suffix() {

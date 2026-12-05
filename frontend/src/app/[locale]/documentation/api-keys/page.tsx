@@ -65,7 +65,7 @@ export default async function ApiKeysDocumentationPage({ params }: PageProps) {
               description: t("paramName"),
             },
             {
-              name: "workspace_id",
+              name: "workspaceId",
               type: "UUID",
               required: true,
               description: t("paramWorkspace"),
@@ -77,7 +77,13 @@ export default async function ApiKeysDocumentationPage({ params }: PageProps) {
               description: t("paramRole"),
             },
             {
-              name: "expires_at",
+              name: "scopes",
+              type: "string[]",
+              required: false,
+              description: t("paramScopes"),
+            },
+            {
+              name: "expiresAt",
               type: "ISO-8601",
               required: false,
               description: t("paramExpiry"),
@@ -117,7 +123,7 @@ export default async function ApiKeysDocumentationPage({ params }: PageProps) {
           <div>
             <h3 className="font-semibold text-slate-900 dark:text-slate-100">{t("call1Title")}</h3>
             <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-900 p-4 text-xs font-mono text-slate-100">
-              <code>{`curl -X GET https://api.openvie.vn/api/v1/workspaces \\
+              <code>{`curl -X GET https://api.openvie.vn/api/v1/auth/workspaces \\
   -H "Authorization: Bearer ovk_YOUR_SECRET_KEY"`}</code>
             </pre>
           </div>
@@ -128,26 +134,23 @@ export default async function ApiKeysDocumentationPage({ params }: PageProps) {
               <code>{`curl -X POST https://api.openvie.vn/api/v1/chat/sessions \\
   -H "Authorization: Bearer ovk_YOUR_SECRET_KEY" \\
   -H "Content-Type: application/json" \\
-  -d '{
-    "workspace_id": "00000000-0000-0000-0000-000000000001",
-    "title": "API Support Session"
-  }'`}</code>
+  -d '{"locale":"vi"}'`}</code>
             </pre>
           </div>
 
           <div>
             <h3 className="font-semibold text-slate-900 dark:text-slate-100">{t("call3Title")}</h3>
             <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-900 p-4 text-xs font-mono text-slate-100">
-              <code>{`curl -X POST https://api.openvie.vn/api/v1/chat/sync \\
+              <code>{`curl -X POST https://api.openvie.vn/api/v1/chat/sessions/YOUR_SESSION_ID/messages \\
   -H "Authorization: Bearer ovk_YOUR_SECRET_KEY" \\
+  -H "Accept: application/json" \\
   -H "Content-Type: application/json" \\
-  -d '{
-    "session_id": "YOUR_SESSION_ID",
-    "content": "What is the policy for expense reimbursement?"
-  }'`}</code>
+  -d '{"content":"What is the policy for expense reimbursement?"}'`}</code>
             </pre>
           </div>
         </div>
+
+        <Callout type="tip">{t("firstCallsBizAppTip")}</Callout>
 
         <RelatedLinks
           links={[

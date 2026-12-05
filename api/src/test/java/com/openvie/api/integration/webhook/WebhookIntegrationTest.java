@@ -260,6 +260,39 @@ class WebhookIntegrationTest {
                 "exhausted retries must leave an explicit terminal state");
     }
 
+    @Test
+    void ownerCanReplayADeadDeliveryWithoutChangingItsEventId() {
+        alwaysFail.set(1);
+        var created = webhookService.create(orgId, workspaceId, ownerId,
+                new WebhookDtos.CreateWebhookRequest("Replay bridge",
+                        receiverUrl("/accept"), null));
+        webhookService.testSend(orgId, ownerId, created.id());
+        dispatcher.dispatchDue();
+
+        UUID deliveryId = transactions.execute(status -> {
+            var query = em.createQuery(
+                    "select d from WebhookDelivery d where d.endpointId = :endpoint", WebhookDelivery.class);
+            query.setParameter("endpoint", created.id());
+            WebhookDelivery row = query.getSingleResult();
+            row.setStatus("DEAD");
+            row.setAttemptCount(5);
+            row.setLastError("forced dead for replay test");
+            em.merge(row);
+            return row.getId();
+        });
+
+        var replayed = webhookService.replay(orgId, workspaceId, ownerId, created.id(), deliveryId);
+        assertEquals("PENDING", replayed.status());
+        assertEquals(0, replayed.attemptCount());
+        assertEquals(1, replayed.replayCount());
+
+        alwaysFail.set(0);
+        dispatcher.dispatchDue();
+        var settled = webhookService.deliveries(orgId, created.id());
+        assertEquals("DELIVERED", settled.get(0).status());
+        assertEquals(1, settled.get(0).replayCount());
+    }
+
     private String receiverUrl(String path) {
         return "http://127.0.0.1:" + receiver.getAddress().getPort() + path;
     }

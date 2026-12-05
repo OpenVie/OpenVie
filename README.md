@@ -244,7 +244,9 @@ Apps use their own RBAC, declarative reports (groupBy, metrics, filters, orderBy
 
 Adding a new process, form, or report requires no new service, migration, or API. The core stays the same; the BizApp is just declarative data and configuration.
 
-<!-- TODO(demo): docs/assets/composer.gif — create entity/field → add approval → validate → install. -->
+![OpenVie BizApp composer showing entity nodes, an MQTT external call, a report, and a valid manifest](docs/assets/composer.png)
+
+**Visual composer** — build entities and blocks on the canvas, configure a report, and validate the manifest before install.
 
 ## Document Q&A and app data
 
@@ -257,8 +259,13 @@ The BizApp core (forms, records, reports, approvals, connectors) runs independen
 
 See [ingestion and retrieval](docs/RETRIEVAL.md) for the pipeline, supported formats, and limits.
 
-<!-- TODO(demo): docs/assets/document-qa.gif — upload PDF/DOCX → ask → answer with citations. -->
-<!-- TODO(demo): docs/assets/assistant.gif — ask about app data and show citations. -->
+![OpenVie document Q&A: upload a PDF, ask a question, and inspect the cited page](docs/assets/document-qa.gif)
+
+**Document Q&A** — upload a source, ask a question, and open the cited page.
+
+![OpenVie assistant answers a question about an app record and links the cited BizApp sources](docs/assets/app-data-assistant.png)
+
+**App-data assistant** — ask about a BizApp record and inspect the cited sources.
 
 ## Example apps
 

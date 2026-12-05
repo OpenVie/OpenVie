@@ -22,6 +22,8 @@ import com.openvie.api.bizapp.service.BizAppRecordService;
 import com.openvie.api.bizapp.service.BizAppReportResolver;
 import com.openvie.api.bizapp.service.knowledge.BizAppProjectionStateWriter;
 import com.openvie.api.common.exception.custom.BadRequestException;
+import com.openvie.api.common.exception.custom.ConflictException;
+import com.openvie.api.common.exception.custom.PreconditionFailedException;
 import com.openvie.api.common.exception.custom.ResourceNotFoundException;
 import com.openvie.api.testsupport.PostgresTestContainer;
 import com.openvie.api.tenant.api.OrgRole;
@@ -50,6 +52,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -215,6 +218,43 @@ class BizAppInstallFlowIntegrationTest {
         assertEquals("WON", reloaded.payload().get("stage"),
                 "asynchronous projection state must not restore a stale payload");
         assertNotNull(reloaded.runtime().get("knowledge"));
+    }
+
+    @Test
+    void idempotentCreateReplaysTheSameRecordInRealPostgres() {
+        installCrm();
+        String key = "it-key-" + UUID.randomUUID();
+        Map<String, Object> payload = Map.of("name", "Idempotent Lead", "stage", "NEW");
+
+        var first = recordService.create(workspaceId, ownerId, "ORG_OWNER", "crm", "leads",
+                payload, key);
+        assertFalse(first.idempotentReplay());
+
+        var replay = recordService.create(workspaceId, ownerId, "ORG_OWNER", "crm", "leads",
+                payload, key);
+        assertTrue(replay.idempotentReplay());
+        assertEquals(first.record().id(), replay.record().id());
+        assertEquals(1, recordService.list(workspaceId, "crm", "leads", false, 0, 20, "ORG_OWNER")
+                .getTotalElements(), "a replay must not create a second row");
+
+        assertThrows(ConflictException.class, () -> recordService.create(workspaceId, ownerId,
+                "ORG_OWNER", "crm", "leads", Map.of("name", "Different Lead", "stage", "NEW"), key));
+    }
+
+    @Test
+    void staleIfMatchIsRejectedAndVersionAdvances() {
+        installCrm();
+        RecordView created = recordService.create(workspaceId, ownerId, "ORG_OWNER", "crm", "leads",
+                Map.of("name", "Versioned Lead", "stage", "NEW"));
+        long version = created.version();
+
+        RecordView updated = recordService.update(workspaceId, ownerId, "ORG_OWNER", "crm", "leads",
+                created.id(), Map.of("stage", "WON"), version);
+        assertEquals(version + 1, updated.version(), "the flush exposes the new version");
+
+        assertThrows(PreconditionFailedException.class, () -> recordService.update(workspaceId,
+                ownerId, "ORG_OWNER", "crm", "leads", created.id(),
+                Map.of("stage", "LOST"), version));
     }
 
     @Test
