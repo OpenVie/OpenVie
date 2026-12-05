@@ -45,6 +45,7 @@ public class MqttConnectorAdapter implements ConnectorAdapter {
     private final MqttClientFactory clientFactory;
     private final ConnectorCredentials credentials;
     private final BizAppProperties properties;
+    private final ConnectorCircuitBreaker circuitBreaker;
 
     @Override
     public String protocol() {
@@ -64,6 +65,9 @@ public class MqttConnectorAdapter implements ConnectorAdapter {
         if (brokerUrl.toLowerCase(Locale.ROOT).startsWith("tcp://") && !properties.outboundAllowHttp()) {
             throw ConnectorException.permanent(
                     "mqtt brokerUrl must use ssl:// unless app.bizapps.outbound.allow-http=true");
+        }
+        if (!circuitBreaker.allow(host)) {
+            throw ConnectorException.retryable("circuit open for connector host " + host);
         }
 
         MqttConnectOptions options = new MqttConnectOptions();
@@ -101,10 +105,15 @@ public class MqttConnectorAdapter implements ConnectorAdapter {
                 throw ConnectorException.retryable(
                         "mqtt read timed out after " + spec.timeout().readMs() + " ms");
             }
+            circuitBreaker.recordSuccess(host);
             return new ConnectorResponse(200, last, host);
         } catch (ConnectorException exception) {
+            if (exception.retryable()) {
+                circuitBreaker.recordFailure(host);
+            }
             throw exception;
         } catch (Exception exception) {
+            circuitBreaker.recordFailure(host);
             throw ConnectorException.retryable("mqtt error: " + exception.getMessage());
         } finally {
             disconnect(client);

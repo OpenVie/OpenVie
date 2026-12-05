@@ -58,15 +58,9 @@ export default async function WorkflowDocumentationPage({ params }: PageProps) {
       <DocSection id="task-inbox" title={sections["task-inbox"]}>
         <p>{t("claimBody")}</p>
         <BulletList>
-          <li>
-            <strong>Approve:</strong> Marks document or record approved and triggers downstream publication delegates or webhooks.
-          </li>
-          <li>
-            <strong>Reject:</strong> Rejects submission back to creator with a mandatory review comment.
-          </li>
-          <li>
-            <strong>Escalate:</strong> Hands off a pending Level 1 task to the Organization Owner for executive review.
-          </li>
+          <li>{t("approveItem")}</li>
+          <li>{t("rejectItem")}</li>
+          <li>{t("escalateItem")}</li>
         </BulletList>
       </DocSection>
 
@@ -76,7 +70,7 @@ export default async function WorkflowDocumentationPage({ params }: PageProps) {
           <p>{t("slaEscalationText")}</p>
         </div>
         <Callout type="note" title={t("slaTitle")}>
-          SLA configurations are defined per-organization and capped at 14 days maximum.
+          {t("slaCap")}
         </Callout>
       </DocSection>
 

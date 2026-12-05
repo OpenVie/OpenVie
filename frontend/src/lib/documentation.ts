@@ -65,7 +65,7 @@ const content: Record<AppLocale, Record<string, LocalizedPage>> = {
       keywords: ["overview", "concepts", "quickstart", "roles"],
       sections: {
         "core-concepts": { title: "Core concepts", keywords: ["workspace", "knowledge base", "chat"] },
-        quickstarts: { title: "Quickstarts by role", keywords: ["member", "administrator", "first steps"] },
+        quickstarts: { title: "Quickstarts", keywords: ["member", "administrator", "first steps"] },
         "start-paths": { title: "Where to start", keywords: ["chat", "documents", "invitations"] },
       },
     },
@@ -94,7 +94,7 @@ const content: Record<AppLocale, Record<string, LocalizedPage>> = {
     },
     "/documentation/playground": {
       title: "Chat playground",
-      description: "Ask employee questions, inspect sources, and manage chat history.",
+      description: "Ask questions, inspect sources, and manage chat history.",
       keywords: ["chat", "history", "sources", "citations"],
         sections: { ask: { title: "Ask questions" }, sources: { title: "Review sources and citations" }, history: { title: "Search chat history" }, manage: { title: "Manage chats" } },
       },
@@ -159,18 +159,18 @@ const content: Record<AppLocale, Record<string, LocalizedPage>> = {
     },
     "/documentation/settings": {
       title: "Organization settings",
-      description: "Organization profile, self-registration toggle, and SMTP email channels.",
+      description: "Organization overview, self-registration toggle, and SMTP email channels.",
       keywords: ["settings", "self registration", "register", "smtp", "email channel", "test email"],
       sections: {
-        organization: { title: "1. Organization profile" },
+        organization: { title: "1. Organization overview" },
         "self-registration": { title: "2. Allow self-registration" },
         "email-channels": { title: "3. Email notification channels" },
       },
     },
     "/documentation/api-keys": {
       title: "API keys & integrations",
-      description: "Let another internal application call the chat API: create a machine key, store the one-time secret, and make the first calls.",
-      keywords: ["api", "api key", "integration", "machine", "bearer", "token", "curl", "chat api"],
+      description: "Let another internal application call the chat and BizApp data APIs: create a scoped machine key, store the one-time secret, and make the first calls.",
+      keywords: ["api", "api key", "integration", "machine", "bearer", "token", "curl", "chat api", "bizapp", "scope", "idempotency"],
       sections: {
         when: { title: "1. When to use an API key" },
         create: { title: "2. Creating a key" },
@@ -187,7 +187,7 @@ const content: Record<AppLocale, Record<string, LocalizedPage>> = {
       keywords: ["tong quan", "khai niem", "bat dau nhanh", "vai tro"],
       sections: {
         "core-concepts": { title: "Các khái niệm cốt lõi", keywords: ["không gian làm việc", "kho tri thức", "trò chuyện"] },
-        quickstarts: { title: "Bắt đầu nhanh theo vai trò", keywords: ["thành viên", "quản trị viên", "các bước đầu tiên"] },
+        quickstarts: { title: "Bắt đầu nhanh", keywords: ["thành viên", "quản trị viên", "các bước đầu tiên"] },
         "start-paths": { title: "Nên bắt đầu từ đâu", keywords: ["trò chuyện", "tài liệu", "lời mời"] },
       },
     },
@@ -216,7 +216,7 @@ const content: Record<AppLocale, Record<string, LocalizedPage>> = {
     },
     "/documentation/playground": {
       title: "Bảng trò chuyện",
-      description: "Đặt câu hỏi cho nhân viên, xem nguồn và quản lý lịch sử hội thoại.",
+      description: "Đặt câu hỏi, xem nguồn và quản lý lịch sử hội thoại.",
       keywords: ["trò chuyện", "lịch sử", "nguồn", "trích dẫn"],
         sections: { ask: { title: "Đặt câu hỏi" }, sources: { title: "Xem nguồn và trích dẫn" }, history: { title: "Tìm lịch sử hội thoại" }, manage: { title: "Quản lý cuộc trò chuyện" } },
       },
@@ -255,18 +255,18 @@ const content: Record<AppLocale, Record<string, LocalizedPage>> = {
       },
       "/documentation/settings": {
         title: "Cài đặt tổ chức",
-        description: "Hồ sơ tổ chức, bật/tắt tự đăng ký và kênh email SMTP.",
+        description: "Tổng quan tổ chức, bật/tắt tự đăng ký và kênh email SMTP.",
         keywords: ["cai dat", "tu dang ky", "dang ky", "smtp", "kenh email", "email thu nghiem"],
         sections: {
-          organization: { title: "1. Hồ sơ tổ chức" },
+          organization: { title: "1. Tổng quan tổ chức" },
           "self-registration": { title: "2. Cho phép tự đăng ký" },
           "email-channels": { title: "3. Kênh thư thông báo" },
         },
       },
       "/documentation/api-keys": {
         title: "API key & tích hợp",
-        description: "Cho phép một ứng dụng nội bộ khác gọi chat API: tạo khóa máy, lưu secret một lần và thực hiện các lời gọi đầu tiên.",
-        keywords: ["api", "api key", "tich hop", "may", "bearer", "token", "curl", "chat api"],
+        description: "Cho phép một ứng dụng nội bộ khác gọi chat API và BizApp data API: tạo khóa máy có scope, lưu secret một lần và thực hiện các lời gọi đầu tiên.",
+        keywords: ["api", "api key", "tich hop", "may", "bearer", "token", "curl", "chat api", "bizapp", "scope", "idempotency"],
         sections: {
           when: { title: "1. Khi nào dùng API key" },
           create: { title: "2. Tạo khóa" },

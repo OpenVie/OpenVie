@@ -377,7 +377,8 @@ public class ChatController extends BaseController {
         // Owners act with admin authority inside their workspaces; otherwise the
         // effective workspace role (WORKSPACE_ADMIN/MEMBER) is used for manifest RBAC.
         String role = getManifestRole(request);
-        var response = chatActionService.executeAction(tenantId, orgId, actorId, role, body.messageId(), body.actionId());
+        var response = chatActionService.executeAction(tenantId, orgId, actorId, role,
+                body.messageId(), body.actionId(), getApiKeyScopes(request));
         return ResponseEntity.ok(response);
     }
 }

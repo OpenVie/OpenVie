@@ -30,7 +30,7 @@ export async function listApiKeysApi(
 
 export async function createApiKeyApi(
   request: ApiRequest,
-  payload: { name: string; workspaceId: string; role: WorkspaceRole; expiresAt?: string },
+  payload: { name: string; workspaceId: string; role: WorkspaceRole; scopes?: string[]; expiresAt?: string },
 ): Promise<CreatedApiKey> {
   return readJsonOrThrow<CreatedApiKey>(await request(`${getAdminApiBase()}/api-keys`, {
     method: "POST",
@@ -38,6 +38,7 @@ export async function createApiKeyApi(
       name: payload.name,
       workspaceId: payload.workspaceId,
       role: payload.role,
+      ...(payload.scopes?.length ? { scopes: payload.scopes } : {}),
       ...(payload.expiresAt ? { expiresAt: payload.expiresAt } : {}),
     }),
   }));

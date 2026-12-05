@@ -47,6 +47,7 @@ public class HttpConnectorAdapter implements ConnectorAdapter {
     private final SafeOutboundHttp outboundHttp;
     private final ConnectorCredentials credentials;
     private final ConnectorOAuth2TokenCache tokenCache;
+    private final ConnectorCircuitBreaker circuitBreaker;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -64,6 +65,9 @@ public class HttpConnectorAdapter implements ConnectorAdapter {
             throw ConnectorException.permanent(
                     "connector host " + host + " is not allowed for this installation");
         }
+        if (!circuitBreaker.allow(host)) {
+            throw ConnectorException.retryable("circuit open for connector host " + host);
+        }
 
         String method = spec.method() == null ? "POST" : spec.method().toUpperCase(Locale.ROOT);
         // HttpURLConnection turns a GET with an output stream into a POST, so a
@@ -78,24 +82,32 @@ public class HttpConnectorAdapter implements ConnectorAdapter {
         headers.put("X-Idempotency-Key", idempotencyKey(context));
         applyAuth(spec, context, installationHosts, body == null ? "" : body, headers);
 
-        SafeOutboundHttp.Response response = outboundHttp.execute(new SafeOutboundHttp.Request(
-                url,
-                method,
-                headers,
-                body,
-                effectiveHosts,
-                spec.timeout().connectMs(),
-                spec.timeout().readMs()));
+        SafeOutboundHttp.Response response;
+        try {
+            response = outboundHttp.execute(new SafeOutboundHttp.Request(
+                    url,
+                    method,
+                    headers,
+                    body,
+                    effectiveHosts,
+                    spec.timeout().connectMs(),
+                    spec.timeout().readMs()));
+        } catch (RuntimeException transportFailure) {
+            circuitBreaker.recordFailure(host);
+            throw transportFailure;
+        }
 
         int status = response.statusCode();
-        if (status < 200 || status >= 300) {
-            String message = "HTTP " + status + " from " + host;
-            if (status == 408 || status == 429 || status >= 500) {
-                throw ConnectorException.retryable(message);
-            }
-            throw ConnectorException.permanent(message);
+        if (status >= 200 && status < 300) {
+            circuitBreaker.recordSuccess(host);
+            return new ConnectorResponse(status, response.body(), host);
         }
-        return new ConnectorResponse(status, response.body(), host);
+        String message = "HTTP " + status + " from " + host;
+        if (status == 408 || status == 429 || status >= 500) {
+            circuitBreaker.recordFailure(host);
+            throw ConnectorException.retryable(message);
+        }
+        throw ConnectorException.permanent(message);
     }
 
     private void applyAuth(BizAppConnectorSpec spec, ConnectorContext context,

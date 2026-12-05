@@ -33,14 +33,97 @@ flowchart LR
 
 ## 1. Quickstart (10 minutes)
 
-1. Open `/admin/apps/compose`; set Vi/En name, edit the default `records` entity (fields, types,
-   required, PII). The composer exposes friendly settings only; deep field options (`maxLen`, `format`,
-   `options`, `optionLabels`, entity `knowledge`) go through the **JSON tab** or the inspector's
-   **Additional settings**.
+A BizApp is one JSON manifest (`bizapp.v1`) that declares **entities** (the data), **views** (the
+screens), **RBAC** (who may read and write), and **blocks** (actions such as approval, report, notify,
+webhook, or external call). The platform turns that manifest into a running app at `/apps/{kind}` —
+there is no separate backend to deploy.
+
+The Marketplace ships nine apps: CRM, booking, signature request, leave request, expense claim, purchase
+request, asset register, vendor register, and internal service desk. This walkthrough builds one it does
+not ship — a **customer feedback log** for post-sale feedback. It is not a sales pipeline (CRM) and not
+an internal ticket queue (service desk).
+
+### What you will build
+
+One entity with six fields:
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `customer_name` | string | personal data |
+| `email` | string | personal data |
+| `category` | enum | product / service / delivery / other |
+| `rating` | number | 1–5 |
+| `comment` | string | |
+| `received_on` | date | |
+
+Members create and view feedback; admins manage it. The first draft is intentionally a registry + form —
+no approval, report, or connector — so the model has little room to go wrong. **What you just built**
+below explains the manifest and how to extend it.
+
+### Option A — Draft it in chat
+
+> Requires `ORG_OWNER` and AI drafting enabled (`BIZAPPS_AI_DRAFTING_ENABLED=true`, the default). The
+> default drafting model is the small chat model, so keep the first app narrow and review the draft
+> before installing. Point drafting at a stronger model with `BIZAPPS_AI_DRAFT_MODEL` when needed
+> ([AI model routing](AI_MODEL_ROUTING.md)).
+
+1. Open a **new workspace chat** and paste one of these prompts:
+
+   ```text
+   Create an app to log customer feedback. Each entry has the customer name, email, feedback category (product, service, delivery, other), satisfaction rating from 1 to 5, comment, and received date. Employees create and view feedback. I only need the entry form and the feedback list for now — no approval, reports, notifications, or external integrations.
+   ```
+
+2. The assistant replies with an **Application Draft** action card. Follow its action — **Create
+   Application** (VI: **Tạo ứng dụng**) generates the `bizapp.v1` draft. Once the card reports
+   **Executed successfully**, click **Open in Visual Composer** (VI: **Mở trong Visual Composer**)
+   to open it at `/admin/apps/compose/{draftId}`. Nothing is installed yet.
+
+3. Review the draft. A green validation panel means the manifest is structurally valid, **not** that it
+   matches your request. Check at least:
+   - `kind` and `name` match the app you asked for;
+   - `category` is an enum with the four options, `rating` is a number, `received_on` is a date;
+   - `customer_name` and `email` are marked `pii`;
+   - `rbac.write` includes `MEMBER` so employees can create entries;
+   - `ui.views` contains `registry:<entity>` and `form:<entity>`.
+
+4. If validation is red or the draft is wrong, fix it in the composer — inspector, canvas, or the
+   **JSON** tab — or start over from a Marketplace template. AI never installs a draft automatically.
+
+5. Click **Install** when validation is green (or **Save draft** to return later). Install freezes the
+   manifest and routes to `/apps/{kind}`. Members can now create feedback entries.
+
+![Option A in motion: a chat prompt creates the customer-feedback draft, opens it in the Visual Composer, and installs the runtime app](assets/bizapps-quickstart-chat.gif)
+
+*Option A: chat prompt → draft → Visual Composer → installed app.*
+
+### What you just built
+
+| Manifest part | In this app | What it controls |
+| --- | --- | --- |
+| `kind` | `customer-feedback` (the model may choose another slug) | the `/apps/{kind}` route and one installation per workspace |
+| `entities` | one entity, six fields | JSONB records validated against the manifest on every write |
+| `rbac` | `MEMBER` may write; roles per capability | authorization, re-resolved per request; client roles are never trusted |
+| `ui.views` | `registry:<entity>` and `form:<entity>` | the runtime tabs generated from the manifest |
+| `conversational` | triggers and action examples | how chat routes a user message to this app |
+| `blocks` | none requested | optional executables: approval, report, notify, webhook, external call |
+
+The chat drafter is tuned for entities, fields, RBAC, and the simple workflow blocks; a declarative
+**report** is easier to add by hand: open the draft in the composer, drag a **Report** block onto the
+entity, and configure a count/average-rating-by-category view without SQL
+([§4](#4-declarative-report-views-replaces-raw-sql)). Add an **Approval** block if feedback needs review
+before it counts ([§3.1](#31-approval_workitem-at-most-1-per-manifest)); the full block catalog is
+[§3](#3-blocks-catalog).
+
+### Option B — Compose manually
+
+1. Open `/admin/apps/compose` (or start from a template with `?template=platform:<kind>`); set the
+   Vi/En name and edit the default `records` entity (fields, types, required, PII). The composer exposes
+   friendly settings only; deep field options (`maxLen`, `format`, `options`, `optionLabels`, entity
+   `knowledge`) go through the **JSON tab** or the inspector's **Additional settings**.
 2. Add executable blocks (Approval with 1/2-level preset, Report, Notify, Webhook, External Call).
    Drag entity → block to create a hook (`onCreate`/`onUpdate`/`onDecide` — pick in the edge dialog).
 3. Watch the validation panel (debounced 400ms, `POST /api/v1/bizapps/validate`); green = installable,
-   red = readable error list.
+   red = readable error list. See [§6](#6-visual-composer) for the full composer reference.
 4. **Save draft** or **Install** (auto-upgrades when the same `kind` is already active). Install freezes
    the manifest, deploys BPMN, then routes to `/apps/{kind}`.
 5. Create records, submit for approval, run reports, chat with the assistant.
@@ -237,7 +320,9 @@ The runtime tabs `registry:`/`form:`/`timeline:` live in `ui.views`, not in the 
   `[a-z0-9][a-z0-9._-]{1,62}` kinds.
 - The record service publishes an event only when some block declares it; a hook target
   `webhook_out:<event>` publishes `bizapp.<kind>.<event>` immediately at hook time (best-effort).
-- Signed HMAC + fan-out happens in the integration module after commit.
+- Signed HMAC + fan-out happens in the integration module after commit. BizApp payloads carry
+  `data.record_version`; owners can replay a `DEAD` delivery without changing its event id
+  ([integration §4](INTEGRATION.md#4-webhooks-signed-event-push)).
 
 ### 3.4 `external_call`
 
@@ -315,6 +400,7 @@ Record state:
 | `status` | `ACTIVE` \| `ARCHIVED` (soft; no client hard-delete endpoint; retention purge is a server-side job) |
 | `archivedAt` / `archivedBy` | archive timestamp/actor; cleared on restore |
 | `runtime.approvalStatus` | `PENDING` \| `APPROVED` \| `REJECTED`; `runtime.processId` while running |
+| `version` | optimistic-concurrency token; returned as `ETag` and accepted as `If-Match` on PATCH (412 when stale) |
 
 A `PENDING` record **cannot be archived** (409; withdraw first). An `ARCHIVED` record **cannot be edited**
 (400; restore first). Restore flips to `ACTIVE`, keeps payload/runtime (decision history stays attributable),
@@ -322,7 +408,8 @@ publishes `record.restored` and re-projects the knowledge document (archive dele
 
 Record APIs are fenced by manifest `rbac` plus the manifest role re-derived per request; unknown entities are
 404, unknown payload fields 400. Editing a `PENDING` record preserves its process state; editing after a
-decision clears it.
+decision clears it. `POST /bizapp-data/{kind}/{entity}` accepts an optional `Idempotency-Key` (201 first
+call, 200 replay, 409 on a different payload); PATCH accepts `If-Match` with the returned `version`.
 
 ## 6. Visual composer
 
@@ -425,9 +512,9 @@ All paths below are relative to `/api/v1`.
 | `GET /bizapps`, `GET /bizapps/{kind}` | members | installed apps + frozen manifest |
 | `GET /bizapps/installed-summary`, `GET /bizapps/installed-anywhere` | members | chat/catalog summary; whether any workspace has an app installed |
 | `GET /bizapp-data/{kind}/{entity}` | `rbac.read` | paged records (`page`, `size≤100`, `includeArchived`) |
-| `POST /bizapp-data/{kind}/{entity}` | `write` | create a record |
-| `GET /bizapp-data/{kind}/{entity}/{recordId}` | `rbac.read` | read one record |
-| `PATCH /bizapp-data/{kind}/{entity}/{recordId}` | `write` | patch a record |
+| `POST /bizapp-data/{kind}/{entity}` | `write` | create a record; optional `Idempotency-Key` (201/200/409) |
+| `GET /bizapp-data/{kind}/{entity}/{recordId}` | `rbac.read` | read one record (`ETag` = version) |
+| `PATCH /bizapp-data/{kind}/{entity}/{recordId}` | `write` | patch a record; optional `If-Match` (412 when stale) |
 | `DELETE /bizapp-data/{kind}/{entity}/{recordId}` | `delete` | archive a record |
 | `POST …/{recordId}/restore` | `delete` | restore an archived record |
 | `POST …/{recordId}/submit` | `submit` | start approval |
@@ -446,6 +533,8 @@ All paths below are relative to `/api/v1`.
 | `GET/POST /bizapp-credentials`, `DELETE /bizapp-credentials/{credentialId}` | ORG_OWNER | credential vault |
 
 `templateRef` is `platform:<kind>` (crm, booking, signature-request) or a company template UUID.
+API keys may carry `scopes` such as `bizapp:<kind>` or `bizapp:<kind>:<entity>`; out-of-scope calls answer
+403 before manifest RBAC. See [integration §2](INTEGRATION.md#2-api-keys-machine-to-machine).
 
 ## 9. Configuration
 
@@ -460,6 +549,7 @@ All paths below are relative to `/api/v1`.
 | `BIZAPPS_PROJECTION_DEBOUNCE_MS` | 30000 | digest debounce window |
 | `BIZAPPS_REMOTE_CATALOG_ENABLED` / `_HOSTS` | false / empty | host allowlist for the remote catalog and URL imports |
 | connectors (`enabled` true, `scan-delay-ms` 15000, `worker-delay-ms` 5000, `batch-size` 20) | | scheduler/worker cadence |
+| `app.bizapps.connectors.circuit-breaker.*` | enabled true, failure-threshold 5, open-seconds 60 | per-instance fast-fail for a failing connector host |
 | `app.retention.workspace-days` / `bizapp-record-days` | 0 (disabled) | purge-eligibility window; workspaces are report-only |
 | `app.retention.bizapp-record-purge-enabled` | false | enable hard deletion of expired archived records |
 | `app.retention.max-records-per-run` | 200 | purge cap per sweep |

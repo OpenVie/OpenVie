@@ -14,9 +14,13 @@
 
 package com.openvie.api.common.controller;
 
+import com.openvie.api.common.security.ApiKeyScopes;
+
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.security.access.AccessDeniedException;
 
 /**
  * Reads the request scope established by JwtAuthFilter. Every value here is
@@ -57,6 +61,29 @@ public abstract class BaseController {
    */
   protected String getManifestRole(HttpServletRequest request) {
     return "ORG_OWNER".equals(getOrgRole(request)) ? "ORG_OWNER" : getRole(request);
+  }
+
+  /** BizApp scopes of an API-key principal; empty means unrestricted. */
+  protected List<String> getApiKeyScopes(HttpServletRequest request) {
+    Object value = request.getAttribute("apiKeyScopes");
+    if (!(value instanceof List<?> list)) {
+      return List.of();
+    }
+    return list.stream().map(String::valueOf).toList();
+  }
+
+  /** Rejects an API key that is scoped away from one app. */
+  protected void requireAppScope(HttpServletRequest request, String kind) {
+    if (!ApiKeyScopes.allows(getApiKeyScopes(request), kind, null)) {
+      throw new AccessDeniedException("API key is not scoped to app " + kind);
+    }
+  }
+
+  /** Rejects an API key that is scoped away from one app entity. */
+  protected void requireEntityScope(HttpServletRequest request, String kind, String entity) {
+    if (!ApiKeyScopes.allows(getApiKeyScopes(request), kind, entity)) {
+      throw new AccessDeniedException("API key is not scoped to " + kind + "/" + entity);
+    }
   }
 
 }

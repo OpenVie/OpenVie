@@ -180,7 +180,9 @@ public final class BizAppDtos {
             LocalDateTime createdAt,
             LocalDateTime updatedAt,
             LocalDateTime archivedAt,
-            UUID archivedBy
+            UUID archivedBy,
+            @Schema(description = "Optimistic-concurrency token; send it as `If-Match` on PATCH.")
+            long version
     ) {
     }
 

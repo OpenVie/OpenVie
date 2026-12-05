@@ -70,6 +70,7 @@ public class BizAppExportController extends BaseController {
             @RequestParam(defaultValue = "en") String locale,
             @RequestParam(defaultValue = "false") boolean includeArchived,
             HttpServletRequest request) {
+        requireEntityScope(request, kind, entity);
         ExportFile file = exportService.exportRecords(
                 getTenantId(request), kind, entity, getManifestRole(request),
                 includeArchived, ExportFormat.parse(format), normalizeLocale(locale));
@@ -90,6 +91,7 @@ public class BizAppExportController extends BaseController {
             @RequestParam(defaultValue = "en") String locale,
             @RequestBody(required = false) BizAppDtos.ReportRunRequest body,
             HttpServletRequest request) {
+        requireAppScope(request, kind);
         if (!isWorkspaceAdmin(request)) {
             throw new AccessDeniedException("Report views are workspace-admin material");
         }

@@ -46,9 +46,9 @@ export default async function DocumentationOverviewPage({ params }: PageProps) {
     { icon: FileUp, title: t("quickstarts.firstUploadTitle"), text: t("quickstarts.firstUploadText"), href: "/documentation/getting-started" },
     { icon: Settings, title: t("quickstarts.documentsTitle"), text: t("quickstarts.documentsText"), href: "/documentation/documents" },
     { icon: MessageSquare, title: t("quickstarts.playgroundTitle"), text: t("quickstarts.playgroundText"), href: "/documentation/playground" },
-    { icon: CheckCircle2, title: "Workflow & Approvals", text: "Two-level document approval and SLA timers.", href: "/documentation/workflow" },
-    { icon: LayoutGrid, title: "BizApps Platform", text: "Installable applications and record stores.", href: "/documentation/bizapps" },
-    { icon: Workflow, title: "Visual Composer", text: "Design apps visually or draft with AI prompts.", href: "/documentation/composer" },
+    { icon: CheckCircle2, title: t("quickstarts.workflowTitle"), text: t("quickstarts.workflowText"), href: "/documentation/workflow" },
+    { icon: LayoutGrid, title: t("quickstarts.bizappsTitle"), text: t("quickstarts.bizappsText"), href: "/documentation/bizapps" },
+    { icon: Workflow, title: t("quickstarts.composerTitle"), text: t("quickstarts.composerText"), href: "/documentation/composer" },
   ]
 
   const concepts = [
@@ -121,18 +121,18 @@ export default async function DocumentationOverviewPage({ params }: PageProps) {
             },
             {
               href: "/documentation/workflow",
-              title: "Workflow & Approvals",
-              description: "Review pending tasks, inspect documents, and record decisions.",
+              title: t("workflowRelatedTitle"),
+              description: t("workflowRelatedDescription"),
             },
             {
               href: "/documentation/bizapps",
-              title: "BizApps Platform",
-              description: "Install, browse and configure business applications.",
+              title: t("bizappsRelatedTitle"),
+              description: t("bizappsRelatedDescription"),
             },
             {
               href: "/documentation/composer",
-              title: "Visual Composer",
-              description: "Design apps visually or draft with AI prompts.",
+              title: t("composerRelatedTitle"),
+              description: t("composerRelatedDescription"),
             },
           ]}
         />

@@ -21,6 +21,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 public final class ApiKeyDtos {
@@ -35,6 +36,9 @@ public final class ApiKeyDtos {
             @NotNull UUID workspaceId,
             @Schema(description = "Workspace authority of the key: WORKSPACE_ADMIN or MEMBER.", example = "MEMBER")
             @Pattern(regexp = "WORKSPACE_ADMIN|MEMBER", message = "role must be WORKSPACE_ADMIN or MEMBER") String role,
+            @Schema(description = "Optional BizApp scope list such as `bizapp:crm` or `bizapp:crm:leads`. "
+                    + "Null or empty keeps the historical unrestricted key.")
+            List<String> scopes,
             @Schema(description = "Optional expiry; after this instant the key answers 401.")
             LocalDateTime expiresAt
     ) {
@@ -58,6 +62,8 @@ public final class ApiKeyDtos {
             @Schema(description = "`ovk_` + first secret characters, for identification only.")
             String keyPrefix,
             String role,
+            @Schema(description = "BizApp scope list; null means unrestricted.")
+            List<String> scopes,
             String status,
             LocalDateTime createdAt,
             LocalDateTime lastUsedAt,

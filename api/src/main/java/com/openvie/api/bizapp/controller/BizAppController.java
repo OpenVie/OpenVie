@@ -21,7 +21,12 @@ import com.openvie.api.bizapp.service.BizAppInstallService;
 import com.openvie.api.bizapp.service.BizAppRecordService;
 import com.openvie.api.bizapp.service.BizAppReportResolver;
 import com.openvie.api.common.controller.BaseController;
+import com.openvie.api.common.exception.custom.BadRequestException;
+import com.openvie.api.common.security.ApiKeyScopes;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -29,6 +34,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -37,6 +43,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -66,13 +73,17 @@ public class BizAppController extends BaseController {
     @ApiResponses(@ApiResponse(responseCode = "200", description = "Installed apps"))
     @GetMapping("/bizapps")
     public List<BizAppDtos.InstalledAppView> installed(HttpServletRequest request) {
-        return installService.listInstalled(getTenantId(request));
+        return installService.listInstalled(getTenantId(request)).stream()
+                .filter(app -> ApiKeyScopes.allows(getApiKeyScopes(request), app.kind(), null))
+                .toList();
     }
 
     @Operation(summary = "List installed app summary for active workspace (deterministic metrics/catalog)")
     @GetMapping("/bizapps/installed-summary")
     public List<BizAppRuntimeApi.InstalledAppSummary> installedSummary(HttpServletRequest request) {
-        return runtimeApi.listInstalledSummary(getTenantId(request));
+        return runtimeApi.listInstalledSummary(getTenantId(request)).stream()
+                .filter(app -> ApiKeyScopes.allows(getApiKeyScopes(request), app.kind(), null))
+                .toList();
     }
 
     @Operation(summary = "Whether the organization has an active app installed in any workspace")
@@ -85,6 +96,7 @@ public class BizAppController extends BaseController {
     @Operation(summary = "One installed app with its frozen manifest")
     @GetMapping("/bizapps/{kind}")
     public BizAppDtos.InstalledAppView installedApp(@PathVariable String kind, HttpServletRequest request) {
+        requireAppScope(request, kind);
         return installService.getInstalled(getTenantId(request), kind);
     }
 
@@ -99,6 +111,7 @@ public class BizAppController extends BaseController {
             @PathVariable String viewName,
             @RequestBody(required = false) BizAppDtos.ReportRunRequest body,
             HttpServletRequest request) {
+        requireAppScope(request, kind);
         boolean admin = isWorkspaceAdmin(request);
         if (!admin) {
             throw new AccessDeniedException("Report views are workspace-admin material");
@@ -128,36 +141,82 @@ public class BizAppController extends BaseController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             HttpServletRequest request) {
+        requireEntityScope(request, kind, entity);
         return recordService.list(getTenantId(request), kind, entity, includeArchived, page, size,
                 getManifestRole(request));
     }
 
-    @Operation(summary = "Create one listing")
+    @Operation(summary = "Create one listing",
+            description = "Send an optional `Idempotency-Key` to make retries replay-safe: the first call answers "
+                    + "201, a replay with the same payload answers 200 plus `Idempotent-Replay: true`, and the "
+                    + "same key with a different payload answers 409.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Record created",
+                    headers = @Header(name = "ETag", description = "Quoted record version; send it back as `If-Match` for updates.",
+                            schema = @Schema(type = "string"))),
+            @ApiResponse(responseCode = "200", description = "Idempotent replay of an existing record",
+                    headers = {
+                            @Header(name = "ETag", description = "Quoted record version; send it back as `If-Match` for updates.",
+                                    schema = @Schema(type = "string")),
+                            @Header(name = "Idempotent-Replay", description = "`true` when the create was replayed for the same Idempotency-Key and payload.",
+                                    schema = @Schema(type = "string"))
+                    }),
+            @ApiResponse(responseCode = "400", description = "Invalid Idempotency-Key or payload"),
+            @ApiResponse(responseCode = "409", description = "Idempotency-Key reused with another payload or an archived record")
+    })
     @PostMapping("/bizapp-data/{kind}/{entity}")
     public ResponseEntity<RecordView> createRecord(
             @PathVariable String kind, @PathVariable String entity,
             @Valid @RequestBody BizAppDtos.CreateRecordRequest body,
+            @Parameter(description = "Optional replay-safe key, 8-128 chars of letters, digits, '.', '_', ':' or '-'.")
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             HttpServletRequest request) {
-        RecordView view = recordService.create(getTenantId(request), getUserId(request),
-                getManifestRole(request), kind, entity, body.payload());
-        return ResponseEntity.status(201).body(view);
+        requireEntityScope(request, kind, entity);
+        BizAppRecordService.CreateOutcome outcome = recordService.create(getTenantId(request),
+                getUserId(request), getManifestRole(request), kind, entity, body.payload(), idempotencyKey);
+        ResponseEntity.BodyBuilder response = ResponseEntity
+                .status(outcome.idempotentReplay() ? HttpStatus.OK : HttpStatus.CREATED)
+                .eTag("\"" + outcome.record().version() + "\"");
+        if (outcome.idempotentReplay()) {
+            response.header("Idempotent-Replay", "true");
+        }
+        return response.body(outcome.record());
     }
 
     @Operation(summary = "Get one record")
+    @ApiResponses(@ApiResponse(responseCode = "200", description = "Record",
+            headers = @Header(name = "ETag", description = "Quoted record version; send it back as `If-Match` for updates.",
+                    schema = @Schema(type = "string"))))
     @GetMapping("/bizapp-data/{kind}/{entity}/{recordId}")
-    public RecordView getRecord(
+    public ResponseEntity<RecordView> getRecord(
             @PathVariable String kind, @PathVariable String entity,
             @PathVariable UUID recordId, HttpServletRequest request) {
-        return recordService.get(getTenantId(request), kind, entity, recordId, getManifestRole(request));
+        requireEntityScope(request, kind, entity);
+        RecordView view = recordService.get(getTenantId(request), kind, entity, recordId,
+                getManifestRole(request));
+        return ResponseEntity.ok().eTag("\"" + view.version() + "\"").body(view);
     }
 
-    @Operation(summary = "Patch one record (unknown fields rejected)")
+    @Operation(summary = "Patch one record (unknown fields rejected)",
+            description = "Send `If-Match` with the version returned by GET/create to reject stale writes with "
+                    + "412 instead of overwriting a newer record.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Record updated",
+                    headers = @Header(name = "ETag", description = "Quoted record version; send it back as `If-Match` for updates.",
+                            schema = @Schema(type = "string"))),
+            @ApiResponse(responseCode = "412", description = "If-Match version is stale")
+    })
     @PatchMapping("/bizapp-data/{kind}/{entity}/{recordId}")
-    public RecordView patchRecord(
+    public ResponseEntity<RecordView> patchRecord(
             @PathVariable String kind, @PathVariable String entity, @PathVariable UUID recordId,
-            @Valid @RequestBody BizAppDtos.UpdateRecordRequest body, HttpServletRequest request) {
-        return recordService.update(getTenantId(request), getUserId(request), getManifestRole(request),
-                kind, entity, recordId, body.payload());
+            @Valid @RequestBody BizAppDtos.UpdateRecordRequest body,
+            @Parameter(description = "Optional record version (`ETag`) to guard against lost updates.")
+            @RequestHeader(value = "If-Match", required = false) String ifMatch,
+            HttpServletRequest request) {
+        requireEntityScope(request, kind, entity);
+        RecordView view = recordService.update(getTenantId(request), getUserId(request),
+                getManifestRole(request), kind, entity, recordId, body.payload(), parseIfMatch(ifMatch));
+        return ResponseEntity.ok().eTag("\"" + view.version() + "\"").body(view);
     }
 
     @Operation(summary = "Archive one record")
@@ -165,6 +224,7 @@ public class BizAppController extends BaseController {
     public ResponseEntity<Void> archiveRecord(
             @PathVariable String kind, @PathVariable String entity, @PathVariable UUID recordId,
             HttpServletRequest request) {
+        requireEntityScope(request, kind, entity);
         recordService.archive(getTenantId(request), getUserId(request), getManifestRole(request),
                 kind, entity, recordId);
         return ResponseEntity.noContent().build();
@@ -176,6 +236,7 @@ public class BizAppController extends BaseController {
     public RecordView submitRecord(
             @PathVariable String kind, @PathVariable String entity, @PathVariable UUID recordId,
             HttpServletRequest request) {
+        requireEntityScope(request, kind, entity);
         return recordService.submit(getTenantId(request), getUserId(request), getManifestRole(request),
                 kind, entity, recordId);
     }
@@ -187,8 +248,28 @@ public class BizAppController extends BaseController {
     public RecordView restoreRecord(
             @PathVariable String kind, @PathVariable String entity, @PathVariable UUID recordId,
             HttpServletRequest request) {
+        requireEntityScope(request, kind, entity);
         return recordService.restore(getTenantId(request), getUserId(request), getManifestRole(request),
                 kind, entity, recordId);
+    }
+
+    /** Parses `If-Match: "3"` / `If-Match: 3`; `*` means any existing record. */
+    private Long parseIfMatch(String ifMatch) {
+        if (ifMatch == null || ifMatch.isBlank() || "*".equals(ifMatch.trim())) {
+            return null;
+        }
+        String value = ifMatch.trim();
+        if (value.startsWith("W/")) {
+            value = value.substring(2).trim();
+        }
+        if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
+            value = value.substring(1, value.length() - 1);
+        }
+        try {
+            return Long.parseLong(value);
+        } catch (NumberFormatException invalid) {
+            throw new BadRequestException("If-Match must be a record version or *");
+        }
     }
 
     private void requireOrgOwner(HttpServletRequest request) {

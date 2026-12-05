@@ -20,8 +20,11 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -66,6 +69,11 @@ public class ApiKey extends BaseEntity {
 
     @Column(name = "last_used_at")
     private LocalDateTime lastUsedAt;
+
+    /** Optional BizApp scopes (e.g. {@code bizapp:crm}); null means unrestricted. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "scopes", columnDefinition = "jsonb")
+    private List<String> scopes;
 
     @Column(name = "expires_at")
     private LocalDateTime expiresAt;

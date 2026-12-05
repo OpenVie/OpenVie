@@ -30,6 +30,8 @@ import com.openvie.api.common.net.SafeOutboundHttp;
 import com.openvie.api.integration.api.IntegrationSignature;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
 import org.mockito.ArgumentCaptor;
 
 import java.util.List;
@@ -53,7 +55,8 @@ class HttpConnectorAdapterTest {
         outboundHttp = mock(SafeOutboundHttp.class);
         credentials = mock(ConnectorCredentials.class);
         tokenCache = mock(ConnectorOAuth2TokenCache.class);
-        adapter = new HttpConnectorAdapter(outboundHttp, credentials, tokenCache, new ObjectMapper());
+        adapter = new HttpConnectorAdapter(outboundHttp, credentials, tokenCache,
+                new ConnectorCircuitBreaker(false, 5, 60, Clock.systemUTC()), new ObjectMapper());
     }
 
     private ConnectorContext context() {

@@ -48,3 +48,42 @@ export function DocFigure({
     </figure>
   )
 }
+
+/**
+ * Documentation video: same frame/caption treatment as `DocFigure`, with
+ * native controls and a poster frame so the page stays light until play.
+ */
+export function DocVideo({
+  src,
+  poster,
+  label,
+  caption,
+}: {
+  src: string
+  poster?: string
+  label: string
+  caption?: string
+}) {
+  const t = useTranslations("DocumentationComponents")
+  return (
+    <figure className="my-6 overflow-hidden rounded-xl border border-[var(--ov-docs-border)] bg-[var(--ov-docs-surface)]">
+      <video
+        controls
+        playsInline
+        preload="metadata"
+        poster={poster}
+        aria-label={label}
+        className="mx-auto block h-auto w-full max-w-full"
+      >
+        <source src={src} type="video/mp4" />
+        {label}
+      </video>
+      {caption ? (
+        <figcaption className="border-t border-[var(--ov-docs-border)] px-4 py-3 text-xs leading-relaxed text-[var(--ov-docs-muted)]">
+          <span className="font-semibold uppercase tracking-wide">{t("figure")}</span>{" "}
+          {caption}
+        </figcaption>
+      ) : null}
+    </figure>
+  )
+}

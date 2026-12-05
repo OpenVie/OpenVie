@@ -221,6 +221,8 @@ export interface ApiKeyView {
   /** `ovk_` + first secret characters, identification only. */
   keyPrefix: string;
   role: WorkspaceRole;
+  /** Optional BizApp scopes; null/empty means unrestricted. */
+  scopes?: string[] | null;
   status: string;
   createdAt: string;
   lastUsedAt: string | null;
@@ -503,6 +505,8 @@ export interface BizAppRecordView {
   updatedAt: string;
   archivedAt?: string | null;
   archivedBy?: string | null;
+  /** Optimistic-concurrency token returned by the API. */
+  version?: number;
 }
 
 /** Spring Data page body as serialized by the API. */

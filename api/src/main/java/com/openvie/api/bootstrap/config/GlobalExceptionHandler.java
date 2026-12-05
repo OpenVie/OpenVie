@@ -18,10 +18,13 @@ import com.openvie.api.common.exception.ErrorResponse;
 import com.openvie.api.common.exception.custom.BadRequestException;
 import com.openvie.api.common.exception.custom.ConflictException;
 import com.openvie.api.common.exception.custom.InternalServerErrorException;
+import com.openvie.api.common.exception.custom.PreconditionFailedException;
 import com.openvie.api.common.exception.custom.ResourceNotFoundException;
 import com.openvie.api.common.exception.custom.UnauthorizedException;
 import com.openvie.api.common.exception.custom.MalwareDetectedException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -181,6 +184,22 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.CONFLICT.value())
                 .path(safePath(request))
                 .error(HttpStatus.CONFLICT.getReasonPhrase())
+                .message(e.getMessage())
+                .build();
+    }
+
+    // 412 - stale If-Match / optimistic-lock conflict
+    @ExceptionHandler({PreconditionFailedException.class,
+            ObjectOptimisticLockingFailureException.class,
+            OptimisticLockingFailureException.class})
+    @ResponseStatus(HttpStatus.PRECONDITION_FAILED)
+    public ErrorResponse handlePreconditionFailed(RuntimeException e, WebRequest request) {
+        log.warn("Precondition failed: {}", e.getMessage());
+        return ErrorResponse.builder()
+                .timestamp(LocalDateTime.now())
+                .status(HttpStatus.PRECONDITION_FAILED.value())
+                .path(safePath(request))
+                .error(HttpStatus.PRECONDITION_FAILED.getReasonPhrase())
                 .message(e.getMessage())
                 .build();
     }

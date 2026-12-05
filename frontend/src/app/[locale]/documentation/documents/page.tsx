@@ -41,8 +41,8 @@ export default async function DocumentsDocumentationPage({ params }: PageProps) 
         { name: "Text", type: ".txt, .md, .markdown", description: t("textDescription") },
         { name: "HTML", type: ".html, .htm", description: t("htmlDescription") },
         { name: "Spreadsheet", type: ".xlsx, .csv", description: t("spreadsheetDescription") },
-        { name: "Audio (ASR)", type: ".mp3, .wav, .m4a, .flac, .ogg, .opus", description: t("audioDescription") },
-        { name: "Video (ASR + OCR)", type: ".mp4, .mov, .mkv, .avi, .webm", description: t("videoDescription") },
+        { name: "Audio (ASR)", type: ".mp3, .wav, .m4a, .oga, .flac, .ogg, .opus", description: t("audioDescription") },
+        { name: "Video (ASR + OCR)", type: ".mp4, .mov, .mkv, .webm", description: t("videoDescription") },
         { name: "Image (OCR)", type: ".png, .jpg, .jpeg, .webp", description: t("imageDescription") },
       ]} />
       <Callout type="warning" title={t("limitTitle")}>{t("limitText")}</Callout>

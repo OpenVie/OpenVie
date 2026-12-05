@@ -68,6 +68,20 @@ class OpenApiDocumentationTest {
         assertTrue(doc.at("/components/schemas").has("ErrorResponse"));
         assertTrue(doc.at("/components/schemas").has("ChatErrorResponse"));
         assertTrue(indexOfTag(doc.at("/tags"), "BizApps") < indexOfTag(doc.at("/tags"), "Documents"));
+
+        JsonNode createdHeaders = doc.at(
+                "/paths/~1api~1v1~1bizapp-data~1{kind}~1{entity}/post/responses/201/headers");
+        assertTrue(createdHeaders.has("ETag"), createdHeaders.toString());
+        JsonNode replayHeaders = doc.at(
+                "/paths/~1api~1v1~1bizapp-data~1{kind}~1{entity}/post/responses/200/headers");
+        assertTrue(replayHeaders.has("ETag"), replayHeaders.toString());
+        assertTrue(replayHeaders.has("Idempotent-Replay"), replayHeaders.toString());
+        JsonNode recordHeaders = doc.at(
+                "/paths/~1api~1v1~1bizapp-data~1{kind}~1{entity}~1{recordId}/get/responses/200/headers");
+        assertTrue(recordHeaders.has("ETag"), recordHeaders.toString());
+        JsonNode patchedHeaders = doc.at(
+                "/paths/~1api~1v1~1bizapp-data~1{kind}~1{entity}~1{recordId}/patch/responses/200/headers");
+        assertTrue(patchedHeaders.has("ETag"), patchedHeaders.toString());
     }
 
     private int indexOfTag(JsonNode tags, String name) {

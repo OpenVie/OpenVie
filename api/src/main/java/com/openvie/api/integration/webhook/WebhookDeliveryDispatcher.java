@@ -15,7 +15,6 @@
 package com.openvie.api.integration.webhook;
 
 import com.openvie.api.common.security.CredentialCipherApi;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
@@ -41,26 +40,40 @@ import java.util.UUID;
  * through SKIP LOCKED row reads.
  */
 @Component
-@RequiredArgsConstructor
 @Slf4j(topic = "WEBHOOK-DISPATCH")
 public class WebhookDeliveryDispatcher {
 
     private static final int BATCH = 25;
-    private static final Duration HTTP_TIMEOUT = Duration.ofSeconds(10);
 
     private final WebhookDeliveryRepository deliveryRepository;
     private final WebhookEndpointRepository endpointRepository;
     private final WebhookEventPublisher eventPublisher;
     private final CredentialCipherApi cipher;
     private final PlatformTransactionManager transactionManager;
+    private final WebhookProperties properties;
+    private final HttpClient httpClient;
 
     @Value("${app.webhooks.enabled:true}")
     private boolean enabled;
 
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(5))
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .build();
+    public WebhookDeliveryDispatcher(
+            WebhookDeliveryRepository deliveryRepository,
+            WebhookEndpointRepository endpointRepository,
+            WebhookEventPublisher eventPublisher,
+            CredentialCipherApi cipher,
+            PlatformTransactionManager transactionManager,
+            WebhookProperties properties) {
+        this.deliveryRepository = deliveryRepository;
+        this.endpointRepository = endpointRepository;
+        this.eventPublisher = eventPublisher;
+        this.cipher = cipher;
+        this.transactionManager = transactionManager;
+        this.properties = properties;
+        this.httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(properties.connectTimeoutSeconds()))
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build();
+    }
 
     @Scheduled(fixedDelayString = "${app.webhooks.dispatch-interval-ms:5000}")
     public void dispatchDue() {
@@ -114,7 +127,7 @@ public class WebhookDeliveryDispatcher {
             String timestamp = Long.toString(Instant.now().getEpochSecond());
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(endpoint.getUrl()))
-                    .timeout(HTTP_TIMEOUT)
+                    .timeout(Duration.ofSeconds(properties.httpTimeoutSeconds()))
                     .header("Content-Type", "application/json")
                     .header("User-Agent", "OpenVie-Webhooks/1.0")
                     .header("X-OpenVie-Event-Id", delivery.getEventId().toString())
@@ -150,12 +163,13 @@ public class WebhookDeliveryDispatcher {
                         row.setAttemptCount(attempt);
                         row.setLastHttpStatus(httpStatus == 0 ? null : httpStatus);
                         row.setLastError(error);
-                        if (attempt >= WebhookDelivery.MAX_ATTEMPTS) {
+                        if (attempt >= properties.maxAttempts()) {
                             row.setStatus("DEAD");
                             log.warn("Webhook delivery dead after {} attempts delivery={} type={}",
                                     attempt, deliveryId, row.getEventType());
                         } else {
-                            row.setNextAttemptAt(LocalDateTime.now().plusSeconds(backoffSeconds(attempt)));
+                            row.setNextAttemptAt(LocalDateTime.now()
+                                    .plusSeconds(properties.backoffSeconds(attempt)));
                         }
                         deliveryRepository.save(row);
                     });
@@ -181,8 +195,4 @@ public class WebhookDeliveryDispatcher {
         });
     }
 
-    /** Linear-friendly exponential backoff: 30 s, 2 m, 8 m, 32 m. */
-    static long backoffSeconds(int attempt) {
-        return (long) (30 * Math.pow(4, attempt - 1));
-    }
 }

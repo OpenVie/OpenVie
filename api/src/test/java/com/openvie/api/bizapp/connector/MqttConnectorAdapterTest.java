@@ -62,7 +62,8 @@ class MqttConnectorAdapterTest {
 
     private MqttConnectorAdapter adapter(boolean allowHttp) {
         return new MqttConnectorAdapter(clientFactory, credentials,
-                new BizAppProperties(true, allowHttp, false, false, ""));
+                new BizAppProperties(true, allowHttp, false, false, ""),
+                new ConnectorCircuitBreaker(false, 5, 60, java.time.Clock.systemUTC()));
     }
 
     private ConnectorContext context() {

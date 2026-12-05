@@ -23,6 +23,7 @@ import {
   ParameterTable,
   RelatedLinks,
 } from "@/components/documentation/DocumentationComponents"
+import { DocVideo } from "@/components/documentation/DocumentationFigure"
 import type { AppLocale } from "@/i18n/routing"
 import { documentationPage } from "@/lib/documentation"
 
@@ -90,6 +91,12 @@ export default async function ComposerDocumentationPage({ params }: PageProps) {
       <DocSection id="ai-drafting" title={sections["ai-drafting"]}>
         <p>{t("aiDraftingBody")}</p>
         <p className="text-[var(--ov-docs-muted)]">{t("aiDraftingFlow")}</p>
+        <DocVideo
+          src="/docs/composer-chat-to-app.mp4"
+          poster="/docs/composer-chat-to-app-poster.jpg"
+          label={t("videoLabel")}
+          caption={t("videoCaption")}
+        />
         <Callout type="warning" title="Human Review Before Installation">
           {t("aiDraftingTip")}
         </Callout>

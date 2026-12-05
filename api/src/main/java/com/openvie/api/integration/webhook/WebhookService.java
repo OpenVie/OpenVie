@@ -140,18 +140,67 @@ public class WebhookService {
                 .orElseThrow(() -> new ResourceNotFoundException("Webhook endpoint not found"));
         return deliveryRepository.findByEndpointIdOrderByCreatedAtDesc(endpointId).stream()
                 .limit(20)
-                .map(row -> new WebhookDtos.WebhookDeliveryView(
-                        row.getId(),
-                        row.getEventId(),
-                        row.getEventType(),
-                        row.getStatus(),
-                        row.getAttemptCount(),
-                        row.getLastHttpStatus(),
-                        row.getLastError(),
-                        row.getCreatedAt(),
-                        row.getDeliveredAt(),
-                        row.getNextAttemptAt()))
+                .map(this::toDeliveryView)
                 .toList();
+    }
+
+    /**
+     * Re-queues one DEAD delivery without changing its event id or signed
+     * payload; receivers still dedupe by event id. Only the owner may replay,
+     * and only a terminal failure is eligible.
+     */
+    @Transactional
+    public WebhookDtos.WebhookDeliveryView replay(UUID orgId, UUID auditWorkspaceId, UUID actorId,
+            UUID endpointId, UUID deliveryId) {
+        endpointRepository.findById(endpointId)
+                .filter(row -> row.getOrgId().equals(orgId))
+                .orElseThrow(() -> new ResourceNotFoundException("Webhook endpoint not found"));
+        WebhookDelivery delivery = deliveryRepository.findById(deliveryId)
+                .filter(row -> row.getEndpointId().equals(endpointId))
+                .orElseThrow(() -> new ResourceNotFoundException("Webhook delivery not found"));
+        if (!"DEAD".equals(delivery.getStatus())) {
+            throw new ConflictException("Only DEAD webhook deliveries can be replayed");
+        }
+        int previousAttempts = delivery.getAttemptCount();
+        delivery.setStatus("PENDING");
+        delivery.setAttemptCount(0);
+        delivery.setNextAttemptAt(LocalDateTime.now());
+        delivery.setLastHttpStatus(null);
+        delivery.setLastError(null);
+        delivery.setDeliveredAt(null);
+        delivery.setReplayCount(delivery.getReplayCount() + 1);
+        WebhookDelivery saved = deliveryRepository.save(delivery);
+
+        eventPublisher.publishEvent(AuditLogEvent.builder(this)
+                .tenantId(auditWorkspaceId)
+                .userId(actorId)
+                .action(LogAction.WEBHOOK_DELIVERY_REPLAYED)
+                .resourceType("WebhookDelivery")
+                .resourceId(saved.getId())
+                .metadata(Map.of(
+                        "endpointId", endpointId.toString(),
+                        "eventId", saved.getEventId().toString(),
+                        "previousAttempts", previousAttempts,
+                        "replayCount", saved.getReplayCount()))
+                .build());
+        log.info("Webhook delivery replayed id={} endpoint={} event={}",
+                saved.getId(), endpointId, saved.getEventId());
+        return toDeliveryView(saved);
+    }
+
+    private WebhookDtos.WebhookDeliveryView toDeliveryView(WebhookDelivery row) {
+        return new WebhookDtos.WebhookDeliveryView(
+                row.getId(),
+                row.getEventId(),
+                row.getEventType(),
+                row.getStatus(),
+                row.getAttemptCount(),
+                row.getReplayCount(),
+                row.getLastHttpStatus(),
+                row.getLastError(),
+                row.getCreatedAt(),
+                row.getDeliveredAt(),
+                row.getNextAttemptAt());
     }
 
     private WebhookDtos.WebhookEndpointView toView(WebhookEndpoint endpoint) {
