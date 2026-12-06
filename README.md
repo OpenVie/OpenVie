@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <sub>Build AI-assisted internal business apps on an open-source headless core.</sub>
+  <sub>An open-source framework for building and extending internal business apps on a headless core.</sub>
 </p>
 
 <p align="center">
@@ -12,6 +12,8 @@
 </p>
 
 <p align="center">
+  <a href="#framework-not-a-single-app">Framework</a> ·
+  <a href="#dx-os">DX-OS</a> ·
   <a href="#features">Features</a> ·
   <a href="#technology-stack">Technology stack</a> ·
   <a href="#architecture">Architecture</a> ·
@@ -22,11 +24,70 @@
   <a href="#documentation">Documentation</a>
 </p>
 
-OpenVie is an open-source platform for building and running internal business applications. It combines a headless core — identity, API gateway, data, workflow, events, audit, analytics — with **BizApps**, a declarative layer that turns a JSON manifest into a working app, and a built-in knowledge/AI layer.
+OpenVie is an open-source framework for building, running, and extending internal business applications. It combines a headless core — identity, API gateway, data, workflow, events, audit, analytics — with **BizApps**, a declarative layer that turns a JSON manifest into a working app, and a built-in knowledge/AI layer.
 
 RAG is part of the core and serves two jobs: document Q&A over enterprise knowledge bases, and context for in-app assistants in BizApp. It indexes documents and app records, answers with citations, and helps AI draft manifests.
 
 Instead of adding a new backend for every business process, teams define forms, records, reports, approval flows, and integrations in a BizApp and install it on the same platform. The core stays stable; apps change with the business.
+
+## Framework, not a single app
+
+OpenVie is a framework first. The core is stable and versioned; applications, connectors, and integrations plug in through published contracts. A BizApp is an example of what the framework can run, not the product itself.
+
+| Extension surface | Contract | What you can build |
+| --- | --- | --- |
+| **Declarative applications** | `bizapp.v1` JSON manifest | Forms, registries, timelines, reports, approvals, and hooks without a new backend |
+| **HTTP API** | `/api/v1/**` OpenAPI | External clients, bots, scripts, and custom UIs |
+| **Internal AI and gRPC** | `proto/` and `contracts/ai` | New AI capabilities, model routing, and retrieval extensions |
+| **Event integration** | HMAC-signed webhooks | Reactions to document, workflow, and BizApp events |
+| **Connectors and blocks** | BizApp blocks for email, webhook, HTTP, and MQTT | Outbound integrations with the credential vault, allowlists, and SSRF protection |
+| **Edge and identity** | APISIX routes and Keycloak realms | Self-hosted deployment, SSO, rate limits, and WAF rules |
+| **Templates** | Marketplace and `openvie.template.v1` | Export, import, remix, and publish app templates |
+
+### Extend, don't fork
+
+- App-level changes are declarative: install or upgrade a `bizapp.v1` manifest.
+- Integration-level changes use published contracts: REST, gRPC, webhooks, and connectors.
+- Core-level changes stay in the open-source repository under Apache-2.0.
+- The same core serves every workspace; there is no per-app backend, migration, or deployment.
+
+## DX-OS
+
+OpenVie is an open-source implementation of the **DX-OS** (digital enterprise operating system) model and an extensible framework for assembling business capabilities on a shared headless core. DX-OS is not a computer operating system; it is a headless enterprise architecture that keeps one stable core and assembles business capabilities on top of it. The core stays the same while teams add forms, records, reports, approvals, and integrations as declarative BizApps.
+
+### Three-tier architecture
+
+| Tier | DX-OS role | In OpenVie | Boundary |
+| --- | --- | --- | --- |
+| **Tier 1 — Headless service core** | Shared identity, API, data, workflow, events, audit, analytics, and AI for every workspace | `api/` (Spring Boot, Java 21), `rag-chatbot-fastapi/` (FastAPI, gRPC, workers, DuckDB Lakehouse), `apisix/` (edge gateway), `docker-compose.yml` (PostgreSQL, Redis, RabbitMQ, Qdrant, Kuzu, SeaweedFS) | No end-user business UI; JSON over `/api/v1/**` plus internal gRPC only; the gateway never replaces in-API authorization |
+| **Tier 2 — H-P-D-I capability space** | Where a workspace assembles the interface and operates installed apps | `frontend/` (Next.js console, admin, BizApp runtime and composer) | Data is reached only through APISIX and `/api/v1/**`, which re-check membership and RBAC on every request |
+| **Tier 3 — Digital business platform** | Selectable business capabilities without rebuilding the core | BizApp `bizapp.v1` manifests, marketplace templates, visual composer, AI drafting, approval/email/webhook/HTTP blocks, and declarative reports; v1.2.1 | A new process, form, or report is configuration, not a new service, migration, or API |
+
+Tier 1 delivers the mandatory core services: identity and SSO, API gateway, structured data, unstructured data and Lakehouse, and workflow. The BizApp platform is the Tier-3 business capability layer built on those services.
+
+### H-P-D-I in the running system
+
+| Control space | Question | OpenVie |
+| --- | --- | --- |
+| **H — Human** | Who is responsible, what may I do, and what is waiting for me? | Three-role RBAC (`ORG_OWNER`, `WORKSPACE_ADMIN`, `MEMBER`), task inbox, approval steps, and the audited actor on every change |
+| **P — Process** | Which step is this record in, and what are its conditions? | Flowable BPMN 2.0 approvals with SLA reminders/escalation, the generic workflow engine, and BizApp hooks and reports |
+| **D — Data** | Where does this evidence come from, and when was it updated? | PostgreSQL/Flyway, SeaweedFS S3, Qdrant/Kuzu, partitioned Parquet/DuckDB Lakehouse, provenance hashes, lineage, and immutable audit |
+| **I — Intelligence** | Is there a suggestion with sources, inside my permissions? | Workspace-scoped document Q&A with citations, app-record assistants, and AI manifest drafting; the assistant advises, people decide |
+
+### Design principles
+
+| Principle | OpenVie |
+| --- | --- |
+| **(i) Lifecycle and velocity separation** | Transactional PostgreSQL stays separate from the Parquet Lakehouse queried by embedded DuckDB; RabbitMQ CDC streams analytical events without loading the core database |
+| **(ii) IT and OT convergence** | Not applicable: OpenVie targets e-Office, knowledge management, and internal business apps; industrial SCADA/OT data is out of product scope |
+| **(iii) Next-generation data governance** | Document provenance, data-lineage DAG, data-quality assertions, SHA-256 evidence hashes, immutable audit logging, and transactional outbox/inbox queues |
+| **(iv) Zero-trust and GitOps** | Keycloak OIDC, APISIX rate limits and WAF rules, rotating JWTs, scoped `ovk_` API keys, internal mTLS gRPC, ClamAV scanning, and GitOps/self-recovery scripts |
+
+### DTI and H-P-D-I
+
+**DTI** measures the digital assets a business already has; **H-P-D-I** measures where control actually sits. They are not the same ladder, and a high DTI does not prove that manual work has been released. OpenVie does not derive a DTI score or an H-P-D-I ratio from the number of apps, screens, or manifests.
+
+The DX-OS reference seven-layer stack maps to the [technology stack](#technology-stack) below, and per-capability status is tracked in the [documentation index](docs/README.md).
 
 ## Features
 

@@ -1,0 +1,490 @@
+{
+  "info": {
+    "name": "OpenVie — Paid Leave API-only Demo",
+    "_postman_id": "openvie-bizapp-leave-demo-v1",
+    "description": "Demo 1: create, auto-submit and approve a paid-leave request without opening the OpenVie UI. Setup creates a fresh private workspace and installs the leave-request app, then creates scoped API keys. Run 0. Setup first, then 1. Paid leave in order.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8088",
+      "type": "string"
+    },
+    {
+      "key": "ownerEmail",
+      "value": "owner@example.com",
+      "type": "string"
+    },
+    {
+      "key": "ownerPassword",
+      "value": "change-me-now",
+      "type": "string"
+    },
+    {
+      "key": "workspaceName",
+      "value": "Paid Leave Demo",
+      "type": "string"
+    },
+    {
+      "key": "workspaceId",
+      "value": "00000000-0000-0000-0000-000000000000",
+      "type": "string"
+    },
+    {
+      "key": "ownerToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "memberToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "recordId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "taskId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "leaveKind",
+      "value": "leave-request",
+      "type": "string"
+    },
+    {
+      "key": "entity",
+      "value": "leave_requests",
+      "type": "string"
+    },
+    {
+      "key": "idempotencyKey",
+      "value": "demo-leave-001",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Setup",
+      "item": [
+        {
+          "name": "Login owner",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('owner login succeeds', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('ownerToken', body.accessToken || '');",
+                  "pm.collectionVariables.set('adminToken', body.accessToken || '');",
+                  "pm.collectionVariables.set('workspaceId', body.user?.activeWorkspaceId || pm.collectionVariables.get('workspaceId'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{ownerEmail}}\",\n  \"password\": \"{{ownerPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "Create demo workspace",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('workspace created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('workspaceId', body.id || '');",
+                  "pm.test('workspace id stored', () => pm.expect(pm.collectionVariables.get('workspaceId')).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ownerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{workspaceName}}\",\n  \"visibility\": \"PRIVATE\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/workspaces"
+          }
+        },
+        {
+          "name": "Switch to demo workspace",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('workspace switch succeeds', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('ownerToken', body.accessToken || '');",
+                  "pm.collectionVariables.set('adminToken', body.accessToken || '');",
+                  "pm.collectionVariables.set('workspaceId', body.user?.activeWorkspaceId || pm.collectionVariables.get('workspaceId'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ownerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"workspaceId\": \"{{workspaceId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/workspaces/switch"
+          }
+        },
+        {
+          "name": "Install leave-request app",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('leave app installed', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('leaveKind', body.kind || 'leave-request');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ownerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"templateRef\": \"platform:leave-request\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/apps/install"
+          }
+        },
+        {
+          "name": "Create member API key",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('member key created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('memberToken', body.key || '');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ownerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"paid-leave-demo-member\",\n  \"workspaceId\": \"{{workspaceId}}\",\n  \"role\": \"MEMBER\",\n  \"scopes\": [\"bizapp:{{leaveKind}}\"],\n  \"expiresAt\": null\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/api-keys"
+          }
+        },
+        {
+          "name": "Create workspace-admin API key",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('admin key created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('adminToken', body.key || '');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ownerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"paid-leave-demo-admin\",\n  \"workspaceId\": \"{{workspaceId}}\",\n  \"role\": \"WORKSPACE_ADMIN\",\n  \"scopes\": [\"bizapp:{{leaveKind}}\"],\n  \"expiresAt\": null\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/api-keys"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Paid leave",
+      "item": [
+        {
+          "name": "Create leave request (member)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('create returns 201 or idempotent replay', () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "const body = pm.response.json();",
+                  "if (body.id) pm.collectionVariables.set('recordId', body.id);",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('idempotent replay header', () => pm.expect(pm.response.headers.get('Idempotent-Replay')).to.eql('true'));",
+                  "}",
+                  "pm.test('record id stored', () => pm.expect(pm.collectionVariables.get('recordId')).to.be.a('string').and.not.empty);",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('record auto-submitted', () => pm.expect(pm.response.json().runtime?.approvalStatus).to.eql('PENDING'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payload\": {\n    \"employee_name\": \"Nguyen Van A\",\n    \"leave_type\": \"Phép năm\",\n    \"start_date\": \"2026-12-10\",\n    \"end_date\": \"2026-12-11\",\n    \"days\": 2,\n    \"department\": \"Engineering\",\n    \"reason\": \"Family trip\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/bizapp-data/{{leaveKind}}/{{entity}}"
+          }
+        },
+        {
+          "name": "List approval tasks (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('task inbox loads', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "const tasks = [...(body.assignedToMe || []), ...(body.groupTasks || [])];",
+                  "const recordId = pm.collectionVariables.get('recordId');",
+                  "const match = tasks.find((task) => task.recordId === recordId) || tasks[0];",
+                  "pm.test('approval task found', () => pm.expect(match).to.be.an('object'));",
+                  "if (match) pm.collectionVariables.set('taskId', match.taskId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/workflow/tasks"
+          }
+        },
+        {
+          "name": "Member cannot claim approval task (optional RBAC proof)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('member is not an approval candidate', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": "{{baseUrl}}/api/v1/workflow/tasks/{{taskId}}/claim"
+          }
+        },
+        {
+          "name": "Claim approval task (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('admin claims task', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": "{{baseUrl}}/api/v1/workflow/tasks/{{taskId}}/claim"
+          }
+        },
+        {
+          "name": "Approve leave request (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('approval succeeds', () => pm.response.to.have.status(200));",
+                  "pm.test('decision is APPROVE', () => pm.expect(pm.response.json().decision).to.eql('APPROVE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"APPROVE\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workflow/tasks/{{taskId}}/complete"
+          }
+        },
+        {
+          "name": "Read final record (member)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('record is readable', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('record is approved', () => pm.expect(body.runtime?.approvalStatus || body.status).to.eql('APPROVED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/bizapp-data/{{leaveKind}}/{{entity}}/{{recordId}}"
+          }
+        }
+      ]
+    }
+  ]
+}

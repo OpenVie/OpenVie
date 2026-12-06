@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { WorkspaceSwitcher } from "@/components/app/WorkspaceSwitcher"
@@ -95,6 +95,25 @@ describe("WorkspaceSwitcher", () => {
     await waitFor(() => {
       expect(screen.getByText("workspaces")).toBeInTheDocument()
       expect(screen.getByText("Design")).toBeInTheDocument()
+    })
+  })
+
+  it("filters workspaces by the search query", async () => {
+    render(<WorkspaceSwitcher />)
+
+    await waitFor(() => {
+      expect(screen.getByText("Engineering")).toBeInTheDocument()
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "label" }))
+    const menu = await screen.findByRole("menu")
+    fireEvent.change(within(menu).getByPlaceholderText("searchPlaceholder"), {
+      target: { value: "Design" },
+    })
+
+    await waitFor(() => {
+      expect(within(menu).getByText("Design")).toBeInTheDocument()
+      expect(within(menu).queryByText("Engineering")).not.toBeInTheDocument()
     })
   })
 })
