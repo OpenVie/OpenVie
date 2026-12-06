@@ -1617,6 +1617,8 @@
   "WorkspaceSwitcher": {
     "label": "Chuyển không gian làm việc",
     "workspaces": "Không gian làm việc",
+    "searchPlaceholder": "Tìm không gian làm việc…",
+    "noResults": "Không tìm thấy không gian làm việc",
     "admin": "Quản trị",
     "member": "Thành viên",
     "general": "Chung"

@@ -1617,6 +1617,8 @@
   "WorkspaceSwitcher": {
     "label": "Switch workspace",
     "workspaces": "Workspaces",
+    "searchPlaceholder": "Search workspaces…",
+    "noResults": "No workspaces found",
     "admin": "Admin",
     "member": "Member",
     "general": "General"

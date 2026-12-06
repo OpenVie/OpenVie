@@ -14,9 +14,9 @@
 
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useTranslations } from "next-intl"
-import { ChevronDown, Loader2 } from "lucide-react"
+import { ChevronDown, Loader2, Search } from "lucide-react"
 import { useAuthStore } from "@/components/providers/StoreProvider"
 import { listWorkspacesApi, switchWorkspaceApi } from "@/lib/auth-api"
 import { WORKSPACES_CHANGED_EVENT } from "@/lib/workspace-events"
@@ -27,7 +27,6 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
@@ -53,6 +52,7 @@ export function WorkspaceSwitcher() {
   const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>(() => cachedWorkspaces(accessToken))
   const [open, setOpen] = useState(false)
   const [switching, setSwitching] = useState(false)
+  const [query, setQuery] = useState("")
 
   useEffect(() => {
     if (!accessToken) return
@@ -80,6 +80,18 @@ export function WorkspaceSwitcher() {
       window.removeEventListener(WORKSPACES_CHANGED_EVENT, handleWorkspacesChanged)
     }
   }, [accessToken])
+
+  const filteredWorkspaces = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase()
+    if (!needle) return workspaces
+    return workspaces.filter((workspace) => {
+      const values = [workspace.name, workspace.slug]
+      if (workspace.slug === "general" || workspace.name.toLowerCase() === "general") {
+        values.push(t("general"))
+      }
+      return values.some((value) => value.toLocaleLowerCase().includes(needle))
+    })
+  }, [query, t, workspaces])
 
   if (!user || workspaces.length === 0) return null
 
@@ -113,7 +125,13 @@ export function WorkspaceSwitcher() {
 
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
+    <DropdownMenu
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen)
+        if (!nextOpen) setQuery("")
+      }}
+    >
       <DropdownMenuTrigger
         render={
           <button
@@ -132,26 +150,59 @@ export function WorkspaceSwitcher() {
           <ChevronDown className="size-3.5 shrink-0" strokeWidth={2.2} />
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="ov-workspace-menu w-56">
+      <DropdownMenuContent
+        align="start"
+        className="ov-workspace-menu w-64 p-0"
+        style={{ maxHeight: "min(65vh, 22rem, var(--available-height, 22rem))", overflow: "hidden" }}
+      >
         <DropdownMenuGroup>
-          <DropdownMenuLabel>{t("workspaces")}</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          {workspaces.map((workspace) => (
-            <DropdownMenuItem
-              key={workspace.id}
-              onClick={() => void selectWorkspace(workspace)}
-              onSelect={() => void selectWorkspace(workspace)}
-              className={cn(
-                "justify-between",
-                workspace.id === user.activeWorkspaceId && "font-medium",
-              )}
-            >
-              <span className="truncate">{displayName(workspace)}</span>
-              <span className="ml-2 text-xs text-[#a9b3ab]">
-                {workspace.role === "WORKSPACE_ADMIN" ? t("admin") : t("member")}
-              </span>
-            </DropdownMenuItem>
-          ))}
+          <DropdownMenuLabel className="px-3 pb-1 pt-2">{t("workspaces")}</DropdownMenuLabel>
+          <div className="border-b border-border/60 px-2 pb-2">
+            <div className="relative">
+              <Search className="ov-workspace-search-icon pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2" />
+              <input
+                autoFocus
+                type="text"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onClick={(event) => event.stopPropagation()}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    setOpen(false)
+                    setQuery("")
+                    return
+                  }
+                  event.stopPropagation()
+                }}
+                placeholder={t("searchPlaceholder")}
+                aria-label={t("searchPlaceholder")}
+                className="ov-workspace-search w-full rounded-md py-1.5 pl-7 pr-2 text-sm outline-none transition-colors"
+              />
+            </div>
+          </div>
+          <div className="ov-workspace-menu-scroll max-h-[min(50vh,15rem)] overflow-y-auto overscroll-contain p-1">
+            {filteredWorkspaces.map((workspace) => (
+              <DropdownMenuItem
+                key={workspace.id}
+                onClick={() => void selectWorkspace(workspace)}
+                onSelect={() => void selectWorkspace(workspace)}
+                className={cn(
+                  "justify-between",
+                  workspace.id === user.activeWorkspaceId && "font-medium",
+                )}
+              >
+                <span className="truncate">{displayName(workspace)}</span>
+                <span className="ov-workspace-role ml-2 text-xs">
+                  {workspace.role === "WORKSPACE_ADMIN" ? t("admin") : t("member")}
+                </span>
+              </DropdownMenuItem>
+            ))}
+            {filteredWorkspaces.length === 0 && (
+              <p className="px-2 py-4 text-center text-xs text-muted-foreground">
+                {t("noResults")}
+              </p>
+            )}
+          </div>
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>

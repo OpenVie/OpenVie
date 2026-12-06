@@ -21,6 +21,7 @@ Start with the guide for your task.
 | I want to... | Read |
 | --- | --- |
 | Run locally, understand configuration, or execute checks | [Local development](DEVELOPMENT.md) |
+| Understand the DX-OS three-tier model, H-P-D-I, and the framework extension surfaces | [Project overview § DX-OS and framework](../README.md#dx-os) |
 | Understand service ownership, storage, security, or runtime sequences | [Architecture](ARCHITECTURE.md) |
 | Understand document approval, SLA, and decision write-back | [Workflow](WORKFLOW.md) |
 | Change document parsing, indexing, models, or retrieval | [Ingestion and retrieval](RETRIEVAL.md) |

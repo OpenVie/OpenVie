@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.2.1] — 2026-12-06
+
+### Added
+- **Phone field in the bundled leave-request app**: the `leave-request` template declares an optional `phone` field (`format: phone`, `pii: true`), so installs and upgrades expose it in the registry, form, and exports while existing records stay valid.
+- **Auto-submit for leave requests**: the same template hooks its `approval_workitem` on `onCreate`, so a created leave request enters the approval workflow automatically.
+- **Workspace switcher search and bounded scroll**: the header switcher filters workspaces as you type, shows a no-results state, and keeps the list inside a bounded scroll area with its own scrollbar.
+- **Paid-leave demo Postman collection**: `contracts/postman/openvie_bizapp_leave_demo.postman_collection.json` covers owner login, demo workspace setup, leave-request install, member/admin API keys, record creation, task claim and approval, and final status.
+
+### Changed
+- **README framework positioning**: the project is described as an extensible open-source framework; a new **Framework, not a single app** section lists the extension surfaces (manifests, REST, gRPC, webhooks, connectors, templates) and a new **DX-OS** section maps the three-tier architecture, H-P-D-I, the four design principles, and the DTI/H-P-D-I caveat.
+- **Workspace switcher visual polish**: theme-aware hover and search styling, a smaller scroll area, and localized `searchPlaceholder`/`noResults` strings.
+- **Release metadata**: API, frontend, and AI service versions set to `1.2.1`.
+
+### Fixed
+- **Workspace switcher dark mode**: the highlighted workspace row no longer renders dark text on the dark menu surface, and the search input uses the theme surface and border instead of the previous blue focus ring.
+
+### Security
+- **Frontend dependency advisories**: raised the `cross-spawn` override to `7.1.1` (Windows command-injection advisory) and the `minimatch` override to `11.0.10` (shared-matcher-cache key-weight bypass advisory), updating `frontend/package.json` and `frontend/package-lock.json`.
+
+### Docs
+- **BizApps reference**: notes the leave template's optional `phone` field and `onCreate` auto-submit.
+- **Documentation index**: links the DX-OS overview from the project README.
+
 ## [v1.2.0] — 2026-12-02
 
 ### Added

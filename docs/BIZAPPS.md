@@ -39,7 +39,9 @@ webhook, or external call). The platform turns that manifest into a running app 
 there is no separate backend to deploy.
 
 The Marketplace ships nine apps: CRM, booking, signature request, leave request, expense claim, purchase
-request, asset register, vendor register, and internal service desk. This walkthrough builds one it does
+request, asset register, vendor register, and internal service desk. The bundled `leave-request` template
+also declares an optional `phone` field and hooks its approval block on `onCreate`, so a created leave
+request is submitted for approval automatically. This walkthrough builds one it does
 not ship — a **customer feedback log** for post-sale feedback. It is not a sales pipeline (CRM) and not
 an internal ticket queue (service desk).
 

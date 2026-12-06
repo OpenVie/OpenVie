@@ -4,7 +4,7 @@
     "author": "LinkedNodeDigital",
     "license": "Apache-2.0",
     "source": "bundled",
-    "sha256": "f94c39b99e5cccecb23d58c49d2513a0f765034525e6edebbae08013e78f43c9",
+    "sha256": "0ac7ed3aebd98a87e44f4115acf981223023d97bfc7df1621f06bd898de9d13a",
     "generator": "human",
     "model": null,
     "changes": []
@@ -91,6 +91,18 @@
             "label": {
               "vi": "Nhân viên",
               "en": "Employee"
+            }
+          },
+          {
+            "name": "phone",
+            "type": "string",
+            "required": false,
+            "maxLen": 32,
+            "format": "phone",
+            "pii": true,
+            "label": {
+              "vi": "Số điện thoại",
+              "en": "Phone"
             }
           },
           {
@@ -203,6 +215,7 @@
         ],
         "hooks": {
           "onCreate": [
+            "leaveApproval",
             "notifyRequester"
           ],
           "onDecide": [
