@@ -16,11 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **README framework positioning**: the project is described as an extensible open-source framework; a new **Framework, not a single app** section lists the extension surfaces (manifests, REST, gRPC, webhooks, connectors, templates) and a new **DX-OS** section maps the three-tier architecture, H-P-D-I, the four design principles, and the DTI/H-P-D-I caveat.
 - **Workspace switcher visual polish**: theme-aware hover and search styling, a smaller scroll area, and localized `searchPlaceholder`/`noResults` strings.
-- **Frontend dependency overrides**: `cross-spawn` `7.1.1` and `minimatch` `11.0.10`.
 - **Release metadata**: API, frontend, and AI service versions set to `1.2.1`.
 
 ### Fixed
 - **Workspace switcher dark mode**: the highlighted workspace row no longer renders dark text on the dark menu surface, and the search input uses the theme surface and border instead of the previous blue focus ring.
+
+### Security
+- **Frontend dependency advisories**: raised the `cross-spawn` override to `7.1.1` (Windows command-injection advisory) and the `minimatch` override to `11.0.10` (shared-matcher-cache key-weight bypass advisory), updating `frontend/package.json` and `frontend/package-lock.json`.
 
 ### Docs
 - **BizApps reference**: notes the leave template's optional `phone` field and `onCreate` auto-submit.
