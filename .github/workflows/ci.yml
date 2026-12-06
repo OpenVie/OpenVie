@@ -48,7 +48,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: python3 scripts/check_dependency_licenses.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: third-party-licenses
