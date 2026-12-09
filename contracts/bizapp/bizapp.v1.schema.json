@@ -152,7 +152,16 @@
         },
         "pii": { "type": "boolean", "default": false },
         "label": { "$ref": "#/$defs/localized" }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "type": { "const": "ref" } },
+            "required": ["type"]
+          },
+          "then": { "required": ["entity"] }
+        }
+      ]
     },
     "rbac": {
       "type": "object",

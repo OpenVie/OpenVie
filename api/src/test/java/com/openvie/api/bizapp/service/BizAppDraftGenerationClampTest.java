@@ -110,7 +110,7 @@ class BizAppDraftGenerationClampTest {
     private static final String INVALID_NOTIFY_JSON = """
             {"schema":"bizapp.v1","kind":"procurement-approval","version":1,
              "name":{"en":"Procurement","vi":"Mua sắm nội bộ"},
-             "storage":"jsonb",
+             "storage":"jsonb","unexpectedKey":true,
              "entities":[{"name":"requests","label":{"en":"Requests","vi":"Yêu cầu"},
                "fields":[{"name":"title","type":"string"}]}],
              "rbac":{"read":["ORG_OWNER","WORKSPACE_ADMIN","MEMBER"],
@@ -140,6 +140,27 @@ class BizAppDraftGenerationClampTest {
                    "temperature":"/temperature","last_checked_at":"/checkedAt"}}}},
                {"id":"notifyManager","type":"notify","params":{
                  "to":["creator","manager_email","ops@example.com"],"title":"Thiết bị mới","subject":"Thiết bị mới"}}]}
+            """;
+
+    private static final String DANGLING_REF_JSON = """
+            {"schema":"bizapp.v1","kind":"student-attendance","version":1,"storage":"jsonb",
+             "name":{"en":"Student Attendance","vi":"Điểm danh sinh viên"},
+             "rbac":{"read":["ORG_OWNER","WORKSPACE_ADMIN","MEMBER"],
+                     "write":["ORG_OWNER","WORKSPACE_ADMIN","MEMBER"]},
+             "entities":[
+               {"name":"attendance","label":{"en":"Attendance","vi":"Điểm danh"},
+                "fields":[
+                  {"name":"student","type":"ref","label":{"en":"Student","vi":"Sinh viên"}},
+                  {"name":"mentor","type":"ref","label":{"en":"Mentor","vi":"Cố vấn"}},
+                  {"name":"date","type":"date","label":{"en":"Date","vi":"Ngày"}}],
+                "hooks":{"onCreate":["notifyOnCreate"]}},
+               {"name":"student","label":{"en":"Student","vi":"Sinh viên"},
+                "fields":[
+                  {"name":"name","type":"string","label":{"en":"Name","vi":"Tên"}},
+                  {"name":"email","type":"string","format":"email","label":{"en":"Email","vi":"Email"}},
+                  {"name":"class","type":"string","label":{"en":"Class","vi":"Lớp"}}]}],
+             "blocks":[{"id":"notifyOnCreate","type":"notify","params":{
+               "to":["creator","record.email"],"title":"Điểm danh mới","subject":"Điểm danh mới"}}]}
             """;
 
     private BizAppDraftRepository draftRepository;
@@ -380,6 +401,32 @@ class BizAppDraftGenerationClampTest {
         assertFalse(entities.get(0).containsKey("storage"), "entity-level storage is removed");
         List<Map<String, Object>> fields = (List<Map<String, Object>>) entities.get(0).get("fields");
         assertFalse(fields.get(0).containsKey("storage"), "field-level storage is removed");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void danglingRefTargetsAndForeignNotifyRecipientsAreRepairedWithoutRepairLoop() {
+        when(aiInferenceApi.completeJson(any(AiInferenceApi.StructuredJsonRequest.class))).thenReturn(
+                new AiInferenceApi.StructuredJsonResponse(DANGLING_REF_JSON, "qwen3:14b", 64, 16));
+
+        var resp = service.generateDraftFromChat(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), "Tạo app điểm danh sinh viên", List.of());
+
+        assertEquals(Boolean.TRUE, resp.validation().ok(), resp.validation().errors().toString());
+        verify(aiInferenceApi, times(1)).completeJson(any(AiInferenceApi.StructuredJsonRequest.class));
+
+        List<Map<String, Object>> entities = (List<Map<String, Object>>) resp.manifest().get("entities");
+        List<Map<String, Object>> attendanceFields = (List<Map<String, Object>>) entities.get(0).get("fields");
+        assertEquals("student", attendanceFields.get(0).get("entity"),
+                "a ref named after a declared entity must resolve to that entity");
+        assertEquals("ref", attendanceFields.get(0).get("type"));
+        assertEquals("string", attendanceFields.get(1).get("type"),
+                "a ref with no matching entity must be demoted to string");
+        assertFalse(attendanceFields.get(1).containsKey("entity"));
+
+        List<Map<String, Object>> blocks = (List<Map<String, Object>>) resp.manifest().get("blocks");
+        assertEquals(List.of("creator"), blockParams(blocks.get(0)).get("to"),
+                "record.email belongs to student, not the hooking attendance entity");
     }
 
     private int aiInvocations() {
