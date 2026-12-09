@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.2.3] — 2026-12-09
+
+### Fixed
+- **AI-drafted manifests repair `ref` fields instead of failing validation**: a `ref` field whose `entity` target is missing or misnamed now resolves against the entities declared in the same manifest, including plural and `_id` forms; a `ref` with no matching entity is demoted to `string`, so the draft installs on the first attempt. The manifest schema now requires `entity` whenever `type` is `ref`, and the drafting prompt states the same rule.
+- **Notify recipients are scoped to the hooking entity**: `record.<field>` recipients are validated against the string fields of every entity whose hook references the block; bare field names are rewritten to `record.<field>`, and unresolvable recipients are dropped with a fallback to `creator` instead of exhausting the repair loop.
+- **Composer header and toolbar hold at mid-width screens**: the manifest title truncates instead of wrapping, and the Auto layout, Save draft, and Save template labels appear only at ≥1856px, so the controls no longer overlap below that width.
+
+### Docs
+- **README IT/OT positioning corrected**: IT/OT convergence is documented as supported at the integration layer through MQTT telemetry reads into BizApp records, while the missing native OPC-UA, Modbus, SCADA/DCS, historian, and real-time-control scope is stated explicitly. The connector surface now says inbound and outbound, and the feature list and Tier-3 block list include MQTT.
+
+### Changed
+- **Release metadata**: API, frontend, and AI service versions set to `1.2.3`.
+
 ## [v1.2.2] — 2026-12-06
 
 ### Changed
