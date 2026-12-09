@@ -164,14 +164,14 @@ public class BizAppDraftService {
                 2. kind: lowercase letters and hyphens (e.g. "inventory", "leads").
                 3. name: localized object {"en": "...", "vi": "..."}.
                 4. entities: array of entities with name, label (localized object {"en": "...", "vi": "..."}), and fields.
-                5. Field types: "string", "number", "boolean", "enum", "date", "ref".
+                5. Field types: "string", "number", "boolean", "enum", "date", "ref". A "ref" field MUST also set "entity" to the name of another entity declared in the same manifest.
                 6. storage: "jsonb" (never "typed").
                 7. rbac: map of capabilities to role arrays (allowed capabilities: "read", "write", "delete", "approve", "submit"; roles: "ORG_OWNER", "WORKSPACE_ADMIN", "MEMBER"). "submit" defaults to "write" when omitted. Declare rbac ONLY at the top level; entities must not contain an "rbac" object. If the request says employees/members fill or create records, include "MEMBER" in rbac.write (and rbac.submit when approval is requested).
                 8. NO SQL anywhere in the manifest! Reports must use declarative views with groupBy, metrics, filters, orderBy.
                 9. Never include credentials or private keys in the manifest.
                 10. blocks: optional array of blocks to automate workflows:
                     - approval_workitem: at most ONE per manifest: {"id": "approvalBlockId", "type": "approval_workitem", "params": {"bpmnTemplate": "processes/bizapp-single-approval.bpmn20.xml", "candidateRole": "WORKSPACE_ADMIN"|"ORG_OWNER"}}. When rbac.approve is declared, candidateRole MUST be one of its roles. An approval block hooked on "onCreate"/"onUpdate" submits the record automatically for that event.
-                    - notify: {"id": "notifyBlockId", "type": "notify", "params": {"to": ["creator"|"record.<emailField>"|"config.<key>"|"someone@example.com"], "title": "...", "subject": "..."}}
+                    - notify: {"id": "notifyBlockId", "type": "notify", "params": {"to": ["creator"|"record.<stringFieldOnTheHookingEntity>"|"config.<key>"|"someone@example.com"], "title": "...", "subject": "..."}}. A "record.<field>" recipient MUST be a string field declared on the entity whose hook references this block; never reference a field from another entity. Use "creator" when the hooking entity has no suitable email field.
                     - external_call: only when the user explicitly asks to call an external API/device. HTTP: {"id": "...", "type": "external_call", "params": {"url": "https://host/path", "method": "POST", "credentialRef": "<vault entry name>", "bodyTemplate": "{\\"device\\":\\"{{record.name}}\\"}", "responseMap": {"<runtimeKey>": "/<jsonPointer>"}, "sink": {"type": "field", "mapping": {"<declared field>": "/<jsonPointer>"}}}}. MQTT: use "protocol": "mqtt", "brokerUrl": "ssl://host:8883", "topic": "...", "qos": 0|1, "maxMessages": 1..100 instead of url/method. A sink may be {"type": "record", "entity": "<declared entity>", "mapping": {...}, "dedupeKey": ["<mapped field>", ...]} instead of a field sink. Optional "schedule": {"every": "PT5M", "entity": "<declared entity>", "select": {"enabled": true}, "limit": 10}. Never inline secrets: credentialRef is a vault entry name the operator creates. Sink/responseMap values are JSON pointers starting with "/". Only map fields/entities that are declared in the manifest.
                 11. hooks: inside an entity, link lifecycle events to declared block IDs:
                     - "onCreate": ["blockId"] (runs when a record is created)
@@ -608,6 +608,7 @@ public class BizAppDraftService {
             ));
         }
         map.put("entities", normEntities);
+        normalizeRefTargets(normEntities);
 
         // Normalize RBAC: ensure valid capability keys
         Object rbacObj = map.get("rbac");
@@ -833,34 +834,136 @@ public class BizAppDraftService {
     }
 
     /**
+     * Models often emit a {@code ref} field without its {@code entity} target,
+     * or name the field after the target ("student", "employee_id"). Resolve the
+     * target from the declared entities; when no entity matches, demote the
+     * field to a plain string so the draft stays installable instead of failing
+     * validation after the repair loop is exhausted.
+     */
+    @SuppressWarnings("unchecked")
+    private void normalizeRefTargets(List<Map<String, Object>> entities) {
+        Set<String> entityNames = new LinkedHashSet<>();
+        for (Map<String, Object> entity : entities) {
+            if (entity.get("name") instanceof String name) {
+                entityNames.add(name);
+            }
+        }
+        for (Map<String, Object> entity : entities) {
+            if (!(entity.get("fields") instanceof List<?> fields)) {
+                continue;
+            }
+            for (Object fieldItem : fields) {
+                if (!(fieldItem instanceof Map<?, ?> rawField)) {
+                    continue;
+                }
+                Map<String, Object> field = (Map<String, Object>) rawField;
+                if (!"ref".equals(String.valueOf(field.get("type")))) {
+                    continue;
+                }
+                String declared = field.get("entity") instanceof String value
+                        ? value.trim().toLowerCase(java.util.Locale.ROOT)
+                        : "";
+                String target = entityNames.contains(declared)
+                        ? declared
+                        : inferRefTarget(String.valueOf(field.get("name")), entityNames);
+                if (target != null) {
+                    if (!target.equals(declared)) {
+                        log.info("AI draft: ref field {} target rewritten from '{}' to '{}'",
+                                field.get("name"), declared, target);
+                    }
+                    field.put("entity", target);
+                } else {
+                    log.info("AI draft: ref field {} has no declared target; demoting to string",
+                            field.get("name"));
+                    field.put("type", "string");
+                    field.remove("entity");
+                }
+            }
+        }
+    }
+
+    /** Match a ref field name to a declared entity, including plural and _id forms. */
+    private String inferRefTarget(String fieldName, Set<String> entityNames) {
+        String normalized = fieldName == null ? "" : fieldName.trim().toLowerCase(java.util.Locale.ROOT);
+        if (normalized.isEmpty()) {
+            return null;
+        }
+        Set<String> candidates = new LinkedHashSet<>();
+        candidates.add(normalized);
+        if (normalized.endsWith("_id")) {
+            candidates.add(normalized.substring(0, normalized.length() - "_id".length()));
+        }
+        for (String base : List.copyOf(candidates)) {
+            if (base.endsWith("ies")) {
+                candidates.add(base.substring(0, base.length() - 3) + "y");
+            }
+            if (base.endsWith("es")) {
+                candidates.add(base.substring(0, base.length() - 2));
+            }
+            if (base.endsWith("s")) {
+                candidates.add(base.substring(0, base.length() - 1));
+            }
+            if (base.endsWith("y")) {
+                candidates.add(base.substring(0, base.length() - 1) + "ies");
+            }
+            candidates.add(base + "s");
+            candidates.add(base + "es");
+        }
+        for (String candidate : candidates) {
+            if (entityNames.contains(candidate)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Models often write the email field itself ("manager_email") instead of
-     * the validator's record reference ("record.manager_email"). Rewrite only
-     * when the token exactly matches a declared string field, so literal
-     * emails, creator and config references are untouched. This avoids a
-     * three-attempt repair loop for the common manager-email prompt.
+     * the validator's record reference ("record.manager_email"), or reference
+     * a field from an entity other than the one whose hook runs the block.
+     * Rewrite bare declared string fields, keep creator/config/literal
+     * addresses, and drop record references the hooking entity cannot resolve
+     * so the draft validates without another repair round-trip.
      */
     @SuppressWarnings("unchecked")
     private void normalizeNotifyRecipients(Map<String, Object> map) {
-        if (!(map.get("blocks") instanceof List<?> blocks)
-                || !(map.get("entities") instanceof List<?> entities)) {
+        if (!(map.get("blocks") instanceof List<?> blocks)) {
             return;
         }
-        Set<String> stringFields = new LinkedHashSet<>();
-        for (Object entity : entities) {
-            if (entity instanceof Map<?, ?> entityMap
-                    && entityMap.get("fields") instanceof List<?> fields) {
-                for (Object field : fields) {
-                    if (field instanceof Map<?, ?> fieldMap
-                            && "string".equalsIgnoreCase(String.valueOf(fieldMap.get("type")))
-                            && fieldMap.get("name") instanceof String name) {
-                        stringFields.add(name);
+        Map<String, Set<String>> stringFieldsByEntity = new LinkedHashMap<>();
+        Map<String, List<String>> hookSources = new LinkedHashMap<>();
+        if (map.get("entities") instanceof List<?> entities) {
+            for (Object entity : entities) {
+                if (!(entity instanceof Map<?, ?> entityMap)
+                        || !(entityMap.get("name") instanceof String entityName)) {
+                    continue;
+                }
+                Set<String> stringFields = new LinkedHashSet<>();
+                if (entityMap.get("fields") instanceof List<?> fields) {
+                    for (Object field : fields) {
+                        if (field instanceof Map<?, ?> fieldMap
+                                && "string".equalsIgnoreCase(String.valueOf(fieldMap.get("type")))
+                                && fieldMap.get("name") instanceof String name) {
+                            stringFields.add(name);
+                        }
+                    }
+                }
+                stringFieldsByEntity.put(entityName, stringFields);
+                if (entityMap.get("hooks") instanceof Map<?, ?> hooks) {
+                    for (Object targets : hooks.values()) {
+                        if (!(targets instanceof List<?> blockIds)) {
+                            continue;
+                        }
+                        for (Object blockId : blockIds) {
+                            if (blockId instanceof String target && !target.startsWith("webhook_out:")) {
+                                hookSources.computeIfAbsent(target, ignored -> new ArrayList<>()).add(entityName);
+                            }
+                        }
                     }
                 }
             }
         }
-        if (stringFields.isEmpty()) {
-            return;
-        }
+
         boolean changed = false;
         List<Map<String, Object>> updatedBlocks = new ArrayList<>();
         for (Object blockItem : blocks) {
@@ -875,21 +978,59 @@ public class BizAppDraftService {
                     List<Object> normalized = new ArrayList<>();
                     boolean blockChanged = false;
                     for (Object recipient : recipients) {
-                        if (recipient instanceof String token) {
-                            String candidate = token.trim();
-                            if (!candidate.contains("@")
-                                    && !candidate.equalsIgnoreCase("creator")
-                                    && !candidate.startsWith("record.")
-                                    && !candidate.startsWith("config.")
-                                    && stringFields.contains(candidate)) {
-                                normalized.add("record." + candidate);
+                        if (!(recipient instanceof String rawToken)) {
+                            blockChanged = true;
+                            continue;
+                        }
+                        String token = rawToken.trim();
+                        if (token.isEmpty()) {
+                            blockChanged = true;
+                            continue;
+                        }
+                        if ("creator".equalsIgnoreCase(token) || token.startsWith("config.")
+                                || token.contains("@")) {
+                            if (!token.equals(rawToken)) {
                                 blockChanged = true;
-                                log.info("AI draft: notify recipient '{}' rewritten to 'record.{}'",
-                                        candidate, candidate);
-                                continue;
+                            }
+                            normalized.add(token);
+                            continue;
+                        }
+                        String field = token.startsWith("record.")
+                                ? token.substring("record.".length())
+                                : token;
+                        List<String> sources = hookSources.getOrDefault(
+                                String.valueOf(block.get("id")), List.of());
+                        boolean valid = !stringFieldsByEntity.isEmpty();
+                        if (valid && sources.isEmpty()) {
+                            for (Set<String> stringFields : stringFieldsByEntity.values()) {
+                                if (!stringFields.contains(field)) {
+                                    valid = false;
+                                    break;
+                                }
+                            }
+                        } else if (valid) {
+                            for (String entityName : sources) {
+                                if (!stringFieldsByEntity.getOrDefault(entityName, Set.of()).contains(field)) {
+                                    valid = false;
+                                    break;
+                                }
                             }
                         }
-                        normalized.add(recipient);
+                        if (!valid) {
+                            log.info("AI draft: notify recipient '{}' cannot be resolved on the hooking entity; dropping",
+                                    token);
+                            blockChanged = true;
+                            continue;
+                        }
+                        String normalizedToken = "record." + field;
+                        if (!normalizedToken.equals(rawToken)) {
+                            blockChanged = true;
+                        }
+                        normalized.add(normalizedToken);
+                    }
+                    if (normalized.isEmpty()) {
+                        normalized.add("creator");
+                        blockChanged = true;
                     }
                     if (blockChanged) {
                         params.put("to", normalized);

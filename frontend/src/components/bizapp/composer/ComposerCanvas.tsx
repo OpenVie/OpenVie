@@ -714,7 +714,7 @@ export function ComposerCanvas({
             <div className="min-w-0 flex-1 pr-2">
               <div className="flex min-w-0 items-center gap-1">
                 <h1
-                  className="min-w-0 whitespace-normal break-words text-sm font-semibold leading-tight"
+                  className="min-w-0 truncate text-sm font-semibold leading-tight"
                   title={manifest.name?.vi || manifest.name?.en || manifest.kind || t("title")}
                 >
                   {manifest.name?.vi || manifest.name?.en || manifest.kind || t("title")}
@@ -808,7 +808,7 @@ export function ComposerCanvas({
               className="hidden h-8 gap-1.5 px-2.5 text-xs xl:inline-flex"
             >
               <LayoutTemplate className="size-3.5" />
-              <span className="hidden 2xl:inline">{t("autoLayout")}</span>
+              <span className="hidden min-[1856px]:inline">{t("autoLayout")}</span>
             </Button>
           )}
 
@@ -831,7 +831,7 @@ export function ComposerCanvas({
               className="h-8 gap-1.5 px-2.5 text-xs"
             >
               {isSaving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
-              <span className="hidden 2xl:inline">{t("saveDraft")}</span>
+              <span className="hidden min-[1856px]:inline">{t("saveDraft")}</span>
             </Button>
           )}
 
@@ -842,10 +842,10 @@ export function ComposerCanvas({
               onClick={() => onSaveTemplate(manifest)}
               aria-label={t("saveTemplate")}
               title={t("saveTemplate")}
-              className="hidden h-8 gap-1.5 px-2.5 text-xs 2xl:inline-flex"
+              className="hidden h-8 gap-1.5 px-2.5 text-xs min-[1856px]:inline-flex"
             >
               <Share2 className="size-3.5" />
-              <span className="hidden 2xl:inline">{t("saveTemplate")}</span>
+              <span className="hidden min-[1856px]:inline">{t("saveTemplate")}</span>
             </Button>
           )}
 

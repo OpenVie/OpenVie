@@ -40,7 +40,7 @@ OpenVie is a framework first. The core is stable and versioned; applications, co
 | **HTTP API** | `/api/v1/**` OpenAPI | External clients, bots, scripts, and custom UIs |
 | **Internal AI and gRPC** | `proto/` and `contracts/ai` | New AI capabilities, model routing, and retrieval extensions |
 | **Event integration** | HMAC-signed webhooks | Reactions to document, workflow, and BizApp events |
-| **Connectors and blocks** | BizApp blocks for email, webhook, HTTP, and MQTT | Outbound integrations with the credential vault, allowlists, and SSRF protection |
+| **Connectors and blocks** | BizApp blocks for email, webhook, HTTP, and MQTT | Inbound and outbound integrations — including MQTT OT/IoT telemetry reads — with the credential vault, allowlists, SSRF protection, retries, and dedupe |
 | **Edge and identity** | APISIX routes and Keycloak realms | Self-hosted deployment, SSO, rate limits, and WAF rules |
 | **Templates** | Marketplace and `openvie.template.v1` | Export, import, remix, and publish app templates |
 
@@ -61,7 +61,7 @@ OpenVie is an open-source implementation of the **DX-OS** (digital enterprise op
 | --- | --- | --- | --- |
 | **Tier 1 — Headless service core** | Shared identity, API, data, workflow, events, audit, analytics, and AI for every workspace | `api/` (Spring Boot, Java 21), `rag-chatbot-fastapi/` (FastAPI, gRPC, workers, DuckDB Lakehouse), `apisix/` (edge gateway), `docker-compose.yml` (PostgreSQL, Redis, RabbitMQ, Qdrant, Kuzu, SeaweedFS) | No end-user business UI; JSON over `/api/v1/**` plus internal gRPC only; the gateway never replaces in-API authorization |
 | **Tier 2 — H-P-D-I capability space** | Where a workspace assembles the interface and operates installed apps | `frontend/` (Next.js console, admin, BizApp runtime and composer) | Data is reached only through APISIX and `/api/v1/**`, which re-check membership and RBAC on every request |
-| **Tier 3 — Digital business platform** | Selectable business capabilities without rebuilding the core | BizApp `bizapp.v1` manifests, marketplace templates, visual composer, AI drafting, approval/email/webhook/HTTP blocks, and declarative reports; v1.2.2 | A new process, form, or report is configuration, not a new service, migration, or API |
+| **Tier 3 — Digital business platform** | Selectable business capabilities without rebuilding the core | BizApp `bizapp.v1` manifests, marketplace templates, visual composer, AI drafting, approval, email, webhook, and HTTP/MQTT external-call blocks, and declarative reports; v1.2.3 | A new process, form, or report is configuration, not a new service, migration, or API |
 
 Tier 1 delivers the mandatory core services: identity and SSO, API gateway, structured data, unstructured data and Lakehouse, and workflow. The BizApp platform is the Tier-3 business capability layer built on those services.
 
@@ -79,7 +79,7 @@ Tier 1 delivers the mandatory core services: identity and SSO, API gateway, stru
 | Principle | OpenVie |
 | --- | --- |
 | **(i) Lifecycle and velocity separation** | Transactional PostgreSQL stays separate from the Parquet Lakehouse queried by embedded DuckDB; RabbitMQ CDC streams analytical events without loading the core database |
-| **(ii) IT and OT convergence** | Not applicable: OpenVie targets e-Office, knowledge management, and internal business apps; industrial SCADA/OT data is out of product scope |
+| **(ii) IT and OT convergence** | Supported at the integration layer: BizApp `external_call` jobs read MQTT topics (QoS 0/1, bounded read, schedule or record-triggered) and land OT/IoT telemetry as deduplicated records under the same RBAC, reports, approvals, and audit trail as IT data. Not a full industrial stack: there is no native OPC-UA, Modbus, SCADA/DCS, historian, or real-time control loop |
 | **(iii) Next-generation data governance** | Document provenance, data-lineage DAG, data-quality assertions, SHA-256 evidence hashes, immutable audit logging, and transactional outbox/inbox queues |
 | **(iv) Zero-trust and GitOps** | Keycloak OIDC, APISIX rate limits and WAF rules, rotating JWTs, scoped `ovk_` API keys, internal mTLS gRPC, ClamAV scanning, and GitOps/self-recovery scripts |
 
@@ -97,7 +97,7 @@ The DX-OS reference seven-layer stack maps to the [technology stack](#technology
 - **RAG for app data** — BizApp records and digests are indexed; the in-app assistant answers over that data.
 - **Composer and AI drafting** — build on a canvas, edit JSON, or let AI draft a manifest from chat history.
 - **Workflow and approvals** — one- or two-level Flowable BPMN, SLA reminders/escalation, shared task inbox.
-- **Integration** — email, HMAC-signed webhooks, HTTP/MQTT connectors with credential vault, allowlists, and SSRF protection.
+- **Integration** — email, HMAC-signed webhooks, and HTTP/MQTT connectors; MQTT reads bring OT/IoT telemetry into records, with credential vault, allowlists, SSRF protection, retries, and dedupe.
 - **Data and analytics** — PostgreSQL, SeaweedFS, Qdrant/Kuzu, Parquet, and DuckDB; transactional data stays separate from analytics.
 - **Self-hosted** — Docker Compose, Apache APISIX, Keycloak, and local Ollama.
 
